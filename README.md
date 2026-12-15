@@ -39,7 +39,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Archive detail](docs/screenshots/detail.png) | ![Settings](docs/screenshots/settings.png) | ![Mode sheet](docs/screenshots/mode-sheet.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏属于模拟器。更多流程截图（页脚、设置下半部、麦克风守听等）在 [`docs/screenshots`](docs/screenshots)。
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。更多流程截图（页脚与演示入口、麦克风守听、WAV 分享、设置下半部等）在 [`docs/screenshots`](docs/screenshots)。
 
 <p align="center">
   <img src="assets/test_card@3x.png" alt="SSTVPoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
@@ -68,7 +68,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 - 按模式的原生分辨率生成预览；`留边` 保留整张图（黑边），`裁切` 中心裁切填满。
 - 支持全部 18 种模式，显示真实总时长（含 VIS/引导头）与 VIS 码。
 - **实时播放**：48 kHz 单声道 16-bit，AudioTrack 流式播放；逐块进度显示；可停止；播放结束时给出完整时长。
-- **导出 WAV**：48 kHz / 16-bit / 单声道 RIFF WAVE，经系统分享面板保存或发送。
+- **导出 WAV**：48 kHz / 16-bit / 单声道 RIFF WAVE，经系统分享面板保存或发送（模拟器实测生成 `SSTVPoem_Robot-36_<时间>.wav` 并调起分享面板）。
 - 音频输出设备选择（系统默认 / 耳机 / USB 声卡等）；播放前会先彻底停止守听和演示，避免边录边放。
 - 明确的硬件提示：将手机音频输出接到电台 MIC 输入，由电台完成发射；应用本身不产生射频。
 
@@ -127,6 +127,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 - 从 [Releases](https://github.com/dariondong/SSTVPoem/releases/latest) 下载最新的 `SSTVPoem-vX.Y.Z.apk`。
 - 最低 Android 10（API 29）；包含 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI。
 - APK 由仓库的 GitHub Actions 构建，并用发布密钥签名（APK Signature Scheme v2）。后续版本保持同一签名，可直接覆盖安装。
+- 发布证书 SHA-256：`09:89:42:E3:CF:40:8C:A9:92:E3:39:99:72:89:86:F3:02:C8:BF:A0:D8:05:B2:D9:5E:05:DB:B6:FD:BC:BA:7C`（可用 `apksigner verify --print-certs` 核对；签名说明见 [`docs/RELEASE.md`](docs/RELEASE.md)）。
 - 安装后首次开始守听时请求麦克风权限；Android 13+ 会同时请求通知权限（只影响后台守听通知能否显示）。
 
 ## 从源码构建
@@ -214,7 +215,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、release APK、校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 release APK，实际启动并完成“演示解码完成 → 档案 → 详情 → 编码播放/停止 → 导出 WAV → 设置 → 麦克风守听启停 → 模式弹层”的冒烟流程，截图与 logcat 保存在 Actions artifact。模拟器没有真实射频信号，因此 VIS 逐模式接收由 Rust 端到端测试覆盖；麦克风采集路径在模拟器上只验证启动/停止与异常展示。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 CI APK，实际启动并完成“演示解码完成 → 档案 → 详情 → 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 模式弹层”的冒烟流程；截图与 logcat 保存在 Actions artifact。已确认：演示在 2× 下解码并自动存档；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；全程无崩溃。模拟器没有真实射频信号，因此逐模式 VIS 接收由 Rust 端到端测试覆盖；相册选图、设备选择、备注编辑、保存到相册等细节路径由代码/构建覆盖，未逐一自动化点击。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 
 ## 已知限制
