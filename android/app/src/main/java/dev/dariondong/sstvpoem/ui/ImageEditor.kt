@@ -702,7 +702,7 @@ fun ImageEditorScreen(
                                                     val center = Offset(cs.width / 2f, cs.height / 2f)
                                                     val newZoom = (start.zoom * (d / start.distance)).coerceIn(1f, 8f)
                                                     val k = newZoom / start.zoom
-                                                    val newPan = c - center - k * (start.centroid - center - start.pan)
+                                                    val newPan = c - center - (start.centroid - center - start.pan) * k
                                                     zoomState.value = newZoom
                                                     panState.value = clampPan(newPan, cs, newZoom)
                                                 }
