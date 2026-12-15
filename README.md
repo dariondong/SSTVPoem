@@ -16,9 +16,10 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 
 | | |
 |---|---|
-| **接收 / Receive** | 麦克风或音频线接入电台，本机实时解码；VIS 自动识别；18 种模式；逐行预览；实时瀑布与波形；信号电平/信噪比读数；完成后写入本机档案。 |
+| **接收 / Receive** | 麦克风或音频线接入电台，本机实时解码；VIS 自动识别；18 种模式；逐行预览；实时瀑布与波形；信号电平/信噪比读数；完成后可手动保存图像（也可自动存档）；默认自动录音，可在档案里回放重解码。 |
 | **编码 / Encode** | 相册或内置测试卡 → 标准 SSTV 音频；18 种模式；留边/裁切构图；实时播放；导出 WAV。音频输出接到电台 MIC，由电台完成发射。 |
-| **档案 / Archive** | 收到的图像与元数据；收藏；呼号、频率、备注；保存到相册；系统分享；删除。 |
+| **档案 / Archive** | 图像与录音两类：图像带元数据、收藏、呼号、频率、备注、保存到相册、分享；录音可回放重解码。 |
+| **更新 / Update** | 应用内检查 GitHub Release，按本机 ABI 选择 APK，校验 SHA-256 后交给系统安装器。 |
 | **设计 / Design** | 白底瑞士网格 + 像素排版；Instrument Sans（正文）+ Silkscreen / Fusion Pixel（展示与标签）；所有控件和图标为自绘。 |
 
 **应用不发射射频。** 编码功能只产生标准 SSTV 音频，必须连接到电台的音频输入（或使用 WAV）才能上 air；接收时请把电台的扬声器/耳机输出接到手机麦克风输入。
@@ -60,6 +61,9 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 - **演示信号**：内置 Robot 36 测试卡 WAV，以 2× 速度走同一条解码链路；没有电台、没有麦克风权限也能看到完整接收流程。
 - **后台守听**：麦克风采集运行在前台服务里；息屏/切到后台继续接收，通知栏可停止。可设置保持屏幕常亮。
 - **输入选择**：系统默认，或 Android 枚举到的内置麦克风、耳机麦克风、USB 声卡等；可优先使用未处理音频源，避免系统降噪/AGC 破坏 SSTV 信号。
+- **手动保存**：图像完成后，接收页底部固定出现“保存图像”操作条；默认不自动存档。保存后显示“已保存”；即使开启自动存档，也可点“再存一份”。
+- **自动录音**：默认开启。守听/演示音频写入本机 WAV；只保留至少解出过一张图像的会话，不会把纯噪声一直堆在磁盘上。可在 `档案 → 录音` 回放，以 2× 重新解码；回放本身不会再次录音。
+- **回放来源**：回放以 `REPLAY` 标记图像来源；完成后同样可以手动保存，或通过设置开启自动存档。
 - 麦克风权限仅在第一次开始守听时请求；拒绝时给出明确说明与系统设置入口。
 
 ### 02 编码
@@ -74,8 +78,9 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 
 ### 03 档案
 
-- 解码完成自动存档（可关闭自动保存，接收页会出现“保存这张”）；文件名带时间戳与模式 ID。
-- 两列 contact sheet 档案视图；`全部 / 收藏` 筛选；保存 PNG 到 `Pictures/SSTVPoem`；系统分享；删除。
+- 顶部 `图像 / 录音` 分类。图像接收完成后由接收页底部的“保存图像”手动存档（默认）；设置中可开启“自动保存收到的图像”。文件名带时间戳与模式 ID。
+- 图像视图：两列 contact sheet；`全部 / 收藏` 筛选；保存 PNG 到 `Pictures/SSTVPoem`；系统分享；删除。
+- 录音视图：守听/演示自动录音列表（时间、时长、大小、来源）；`回放解码` 重新接收；单段删除；也可在设置中清空全部录音。
 - 详情页：大图、模式/VIS/尺寸/时长/信噪比/来源/完整状态；可编辑呼号、频率（MHz）、备注；收藏。
 - 备注自动保存：点击“保存修改”或离开页面（系统返回）都会落盘；状态会在下一次解码完成时自动整理。
 - 未完成的接收（信号衰落导致）同样可以保存并标记“未完成”。
@@ -83,9 +88,17 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 ### 04 设置
 
 - 接收设备、音频输出设备（实时枚举，插拔后重新打开列表刷新）。
-- 优先未处理音频、保持屏幕常亮、触感反馈、自动保存收到的图像。
-- 清空档案（二次确认）、存储占用、版本号、源码地址、本地处理与不发射射频的说明。
+- 优先未处理音频、保持屏幕常亮、触感反馈、自动保存收到的图像（默认关闭）、接收时自动录音（默认开启）。
+- 清空档案 / 清空录音（二次确认）、存储占用、关于 SSTVPoem（版本、应用内更新、隐私、许可、源码与问题反馈）。
 - 设备选择通过自绘底部弹层完成，方形边角、白底、1dp 墨线；没有 Material 默认的圆角卡片。
+
+### 05 更新与隐私
+
+- 关于页打开时自动检查 GitHub 最新 Release；显示当前/最新版本、发布时间、APK 大小与更新说明。
+- 发现新版本时，按本机 ABI 自动选择 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 包，找不到时回退 `universal`；下载后与该附件同名的 `.sha256` 比对，校验失败不会安装。
+- “下载并安装”需要用户点击；下载完成后交给系统包管理器，首次会要求允许“安装未知应用”。应用不会静默安装。
+- **联网仅用于检查更新与下载更新包**，访问 GitHub API / Release / 校验文件；音频、图像、档案、设备信息不会上传。没有账号、统计或广告 SDK。
+- 权限仅新增 `INTERNET` 与 `REQUEST_INSTALL_PACKAGES`（以及原有的麦克风、通知、前台服务）；录音、档案、设置都在应用私有目录。
 
 ## 接收与发射怎么接线
 
@@ -124,11 +137,20 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 
 ## 下载与安装
 
-- 从 [Releases](https://github.com/dariondong/SSTVPoem/releases/latest) 下载最新的 `SSTVPoem-vX.Y.Z.apk`。
-- 最低 Android 10（API 29）；包含 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI。
+从 [Releases](https://github.com/dariondong/SSTVPoem/releases/latest) 下载与手机架构匹配的 APK：
+
+| 文件 | 适用 |
+|---|---|
+| `SSTVPoem-vX.Y.Z-arm64-v8a.apk` | 大多数现代 Android 手机（64 位 ARM，v8） |
+| `SSTVPoem-vX.Y.Z-armeabi-v7a.apk` | 较老的 32 位 ARM 手机（v7） |
+| `SSTVPoem-vX.Y.Z-x86_64.apk` | x86_64 模拟器 / 设备 |
+| `SSTVPoem-vX.Y.Z-universal.apk` | 不确定架构时的通用包 |
+
+- 每个 APK 旁都有同名 `.sha256`，另附汇总 `SHA256SUMS`。校验示例：`sha256sum -c SSTVPoem-vX.Y.Z-arm64-v8a.apk.sha256`。
+- 最低 Android 10（API 29）。v0.1.0 没有应用内更新；若仍在用 0.1.0，请手动安装一次 0.2.0 或更高版本，之后可在 `设置 → 关于 SSTVPoem` 内更新。
 - APK 由仓库的 GitHub Actions 构建，并用发布密钥签名（APK Signature Scheme v2）。后续版本保持同一签名，可直接覆盖安装。
 - 发布证书 SHA-256：`09:89:42:E3:CF:40:8C:A9:92:E3:39:99:72:89:86:F3:02:C8:BF:A0:D8:05:B2:D9:5E:05:DB:B6:FD:BC:BA:7C`（可用 `apksigner verify --print-certs` 核对；签名说明见 [`docs/RELEASE.md`](docs/RELEASE.md)）。
-- 安装后首次开始守听时请求麦克风权限；Android 13+ 会同时请求通知权限（只影响后台守听通知能否显示）。
+- 安装后首次开始守听时请求麦克风权限；Android 13+ 会同时请求通知权限（只影响后台守听通知能否显示）。应用内更新首次安装前需要在系统中允许“安装未知应用”。
 
 ## 从源码构建
 
@@ -160,7 +182,11 @@ cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
 # 2. Android（需要已安装 SDK/NDK 与 JDK 17）
 cd ../android
 gradle --no-daemon :app:assembleRelease
-# 产物：android/app/build/outputs/apk/release/app-release.apk
+# 产物：android/app/build/outputs/apk/release/
+#   app-arm64-v8a-release.apk
+#   app-armeabi-v7a-release.apk
+#   app-x86_64-release.apk
+#   app-universal-release.apk
 ```
 
 签名：`android/key.properties`（不入库）指定 `storeFile / storePassword / keyAlias / keyPassword`；如果没有该文件，release 会回退到 debug 签名，便于 fork 构建。CI 从四个仓库 Secret 材料化签名：
@@ -207,14 +233,16 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 ```
 
 - **Rust `sstvpoem-core`**（`rust/`）：接收引擎、流式编码器、频谱/波形遥测、JNI 桥。解码线程与采集线程通过有界队列解耦；模式切换用 generation 丢弃旧音频并重启解码；编码器每个句柄独占一个合成线程，因此 `create/read/destroy` 可跨线程安全调用；所有 JNI 入口都有 `catch_unwind` 与句柄注册表，避免 use-after-free 与 panic 穿越 FFI。
-- **Kotlin 基础设施**（`android/.../core/`）：`SstvNative`、`ModeCatalog`、`ReceiverController`、`ReceiverService`（麦克风前台服务）、`TransmitController`、`ArchiveStore`（PNG + `index.json` 原子写入）、`SettingsStore`、`AudioDevices`、`ExportUtils`（MediaStore / FileProvider）、`WavIo`。
-- **Compose UI**（`android/.../ui/`）：`Theme` 设计令牌、像素字形、组件、接收/编码/档案/详情/设置/弹层；`Root` 负责四个索引页、顶栏与底栏、常亮和返回行为。
+- **Kotlin 基础设施**（`android/.../core/`）：`SstvNative`、`ModeCatalog`、`ReceiverController`、`ReceiverService`（麦克风前台服务）、`TransmitController`、`ArchiveStore`（PNG + `index.json` 原子写入）、`RecordingStore`（自动录音 / WAV 会话写入 / 回放来源）、`UpdateManager`（GitHub Release 检查、ABI 选包、下载、SHA-256 校验、安装交接）、`SettingsStore`、`AudioDevices`、`ExportUtils`（MediaStore / FileProvider）、`WavIo`。
+- **Compose UI**（`android/.../ui/`）：`Theme` 设计令牌、像素字形、组件、接收/编码/档案/详情/设置/关于/弹层；`Root` 负责四个索引页、全屏关于页、顶栏与底栏、常亮和返回行为。
+- **录音与回放**：`ReceiverController` 在采集线程把送入解码器的 PCM 同步写入 `filesDir/recordings/*.wav.part`，会话结束时写入正确 WAV 头并原子改名；只有 `sawImage` 的会话保留。回放用同一采集/解码管线读取该 WAV（2×），来源标记为 `REPLAY`，不再次录音，也不改变已保存录音。
+- **应用内更新**：`UpdateManager` 以匿名 GitHub API 读取 `releases/latest`，按 `Build.SUPPORTED_ABIS` 偏好选择 ABI APK；必须同时存在同名 `.sha256` 才允许下载；下载流式写入 `filesDir/updates/`，校验通过后通过 FileProvider + `ACTION_VIEW` 交给系统安装器。拒绝缺失校验、非 `github.com` 地址或不匹配哈希的包。
 - **共享协议**：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（JNI 签名、状态 JSON、控制器 API、行为约定）；[`docs/DESIGN.md`](docs/DESIGN.md)（瑞士网格 + 像素语言的完整设计规范）。
 
 ### 验证
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
-- Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、release APK、校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
+- Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
 - 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 CI APK，实际启动并完成“演示解码完成 → 档案 → 详情 → 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 模式弹层”的冒烟流程；截图与 logcat 保存在 Actions artifact。已确认：演示在 2× 下解码并自动存档；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；全程无崩溃。模拟器没有真实射频信号，因此逐模式 VIS 接收由 Rust 端到端测试覆盖；相册选图、设备选择、备注编辑、保存到相册等细节路径由代码/构建覆盖，未逐一自动化点击。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 
@@ -225,7 +253,9 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - 模拟 SSTV 的 18 种模式已覆盖；不包含 FAX480、AVT 等非标准或极少使用格式。
 - 编码播放没有前台服务；请保持应用在前台/屏幕常亮完成发射。接收有前台服务，可以息屏守听。
 - 接收完成后的图像与原图存在模拟传输的固有误差；噪声/衰落中的图像可能需要重新接收，不会做“AI 修复”。
-- 档案保存在应用私有目录；卸载会删除档案（保存到相册/分享出去的副本不受影响）。没有云同步或账号。
+- 档案、录音与已下载的更新包保存在应用私有目录；卸载会删除它们（保存到相册/分享出去的副本不受影响）。没有云同步或账号。
+- 自动录音是整段会话 WAV（含接收前的头与空白），长时间守听会占用较多空间；列表可单段删除，设置里可清空。未设置自动保留上限。
+- 应用内更新需要设备能访问 GitHub、允许“安装未知应用”；本应用没有 Play 商店分发渠道。自动检查最近一次发布，不使用后台定时检查。
 - 信号处理是标准的频率解调；极弱的信号、严重频偏或强干扰不在保证范围内。`手动模式` 用于校准头缺失的情况，但需要从正确的时间点开始解码。
 
 ## 许可与致谢
@@ -241,10 +271,12 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 **SSTVPoem** is an Android receiver **and encoder** for analog slow-scan television, with a Rust DSP core and a native Jetpack Compose UI. It follows a white Swiss-International layout with a pixel-type surface: black ink, one signal red, strict grid, no dark dashboards, no gradients, no glass.
 
-- **RX:** mic/line input → live VIS detection and row-by-row image, ink waterfall, waveform, level/SNR/progress, 18 modes, foreground listening with a stop notification, demo signal, auto-archive.
+- **RX:** mic/line input → live VIS detection and row-by-row image, ink waterfall, waveform, level/SNR/progress, 18 modes, foreground listening with a stop notification, demo signal, manual save (auto-save optional), automatic WAV recording of sessions with an image, replay/re-decode from Archive.
 - **TX:** Photo Picker or bundled test card → mode-sized image with fit/crop → standard SSTV audio over AudioTrack, WAV export; stops RX before transmitting. The app never emits RF; connect audio to a radio's MIC input.
+- **Archive:** image contact sheet with favourites, editable callsign/frequency/notes, export/share; recordings tab with replay, per-item delete and clear-all.
+- **Update:** in-app check of the project's GitHub Releases; downloads the APK for the device ABI, verifies the release's SHA-256, then hands off to Android's installer. Network is used only for update checks/downloads; no accounts, telemetry or ads.
 - **Core:** MIT `sstv` crate for VIS/timing/streaming; our Rust engine adds the receiver, JNI bridge, live telemetry, encoder streaming/threading safety; 28 host tests.
-- **Build:** `cargo ndk` for arm64-v8a / armeabi-v7a / x86_64 + Gradle 8.11.1; CI builds, signs (v2), uploads, and creates a GitHub Release on `v*` tags. See `.github/workflows/android.yml`.
+- **Build:** `cargo ndk` for arm64-v8a / armeabi-v7a / x86_64 + Gradle 8.11.1; CI publishes per-ABI APKs, a universal APK and per-file SHA-256 files, signs (v2), uploads, and creates a GitHub Release on `v*` tags. See `.github/workflows/android.yml`.
 - **License:** GPL-3.0-or-later; third-party notices in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 > A picture arrives one line at a time. SSTVPoem tries to make that wait worth it.

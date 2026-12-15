@@ -3,12 +3,22 @@
 ## Artifact
 
 - Release workflow: `.github/workflows/android.yml`.
-- Pushing a tag `vX.Y.Z` builds the Rust core + Android release APK, signs it,
-  uploads `SSTVPoem-apk` and creates a GitHub Release with
-  `SSTVPoem-vX.Y.Z.apk`.
-- `versionName` / `versionCode` live in `android/app/build.gradle.kts`.
-- The APK contains `arm64-v8a`, `armeabi-v7a` and `x86_64` native libraries and
-  is signed with APK Signature Scheme v2. Minimum SDK is 29.
+- Pushing a tag `vX.Y.Z` builds the Rust core + Android release APKs, signs
+  them, uploads the `SSTVPoem-apk` artifact and creates a GitHub Release with:
+  - `SSTVPoem-vX.Y.Z-arm64-v8a.apk` (+ `.sha256`)
+  - `SSTVPoem-vX.Y.Z-armeabi-v7a.apk` (+ `.sha256`)
+  - `SSTVPoem-vX.Y.Z-x86_64.apk` (+ `.sha256`)
+  - `SSTVPoem-vX.Y.Z-universal.apk` (+ `.sha256`)
+  - `SHA256SUMS` (all APKs)
+- `versionName` / `versionCode` live in `android/app/build.gradle.kts`; bump
+  **both** for every release, including the `versionCode` for the in-app updater
+  and Android's package manager.
+- Each APK is standalone and contains only its ABI (the universal APK contains
+  all three). They are signed with APK Signature Scheme v2. Minimum SDK is 29.
+- The in-app updater selects the asset matching the device ABI and requires that
+  exact asset's `.sha256` file. Old releases without split assets (v0.1.0) still
+  install but cannot be discovered as updates by the new updater because users
+  of v0.1.0 must install 0.2.0 or newer manually once.
 
 ## Signing
 
@@ -45,17 +55,24 @@ fork builds as updates to the official app.
 
 1. `cd rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release`.
 2. Push commits to `main`; wait for `Android CI` to be green.
-3. Optionally run `Emulator smoke` and inspect the screenshots artifact.
-4. Update the version in `android/app/build.gradle.kts`, the README if needed,
-   and commit.
+3. Run `Emulator smoke` and inspect the screenshots artifact; it now exercises
+   manual save, the recordings tab/replay and the About auto-update check.
+4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
+   README if needed, and commit.
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.
-6. Confirm the GitHub Release asset, its SHA-256 and the certificate
-   fingerprint above.
+6. Confirm the GitHub Release has four APK assets, each with `.sha256`, plus
+   `SHA256SUMS`; verify signatures and the certificate fingerprint above.
+7. For the update path: install the previous release on the emulator, then run
+   `Emulator smoke` with `release_tag=<previous tag>` after the new release is
+   published and confirm About → download → verify → system installer. At
+   minimum verify the release asset selection and SHA-256 against the published
+   files.
 
 ## QA workflow
 
 `.github/workflows/emulator-smoke.yml` is manual; it downloads the latest
-successful `SSTVPoem-apk` artifact, boots an API 35 x86_64 emulator (KVM), and
+successful `SSTVPoem-apk` artifact (or, with the `release_tag` input, the
+x86_64 APK of a published release), boots an API 35 x86_64 emulator (KVM), and
 runs `tools/emulator_smoke.sh`. The script drives the app with UI Automator
 text lookup + taps and stores screenshots and app logcat in the
 `emulator-screens` artifact. It is QA only and never publishes.

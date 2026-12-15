@@ -150,6 +150,7 @@ data class ReceivedFrame(val seq: Long, val width: Int, val height: Int, val arg
 data class ReceiverState(
     val listening: Boolean = false,
     val demo: Boolean = false,
+    val replay: Boolean = false,   // playback source is a saved recording; demo is true too
     val phase: RxPhase = RxPhase.IDLE,
     val auto: Boolean = true,
     val modeId: Int = 0,
@@ -178,7 +179,8 @@ data class AppSettings(
     val rxInputDeviceId: Int = 0,       // 0 = system default
     val txOutputDeviceId: Int = 0,      // 0 = system default
     val preferUnprocessed: Boolean = true,
-    val autoSave: Boolean = true,
+    val autoSave: Boolean = false,     // manual save by default; opt-in auto-save
+    val autoRecord: Boolean = true,    // save WAV of sessions that decoded an image
     val keepScreenOn: Boolean = true,
     val haptics: Boolean = true,
 )
@@ -195,7 +197,12 @@ data class ArchiveItem(
     val callsign: String,
     val frequencyMhz: String,
     val notes: String,
-    val source: String,                 // "RX" or "DEMO"
+    val source: String,                 // "RX", "DEMO" or "REPLAY"
+)
+data class RecordingItem(
+    val fileName: String, val file: File,
+    val createdAtMs: Long, val durationMs: Long, val sizeBytes: Long,
+    val sampleRate: Int, val source: String, // "RX" or "DEMO"; replay is not re-recorded
 )
 ```
 
@@ -207,7 +214,8 @@ object ReceiverController {
     fun startRx(context: Context, modeId: Int = 0) // starts foreground service; no-op if capture can't start
     fun stopRx(context: Context)                   // stops FGS + capture
     fun startDemo(context: Context)                // 2× demo WAV, no mic, stops RX/TX first
-    fun stopDemo(context: Context)
+    fun stopDemo(context: Context)                 // stops the active demo OR recording replay
+    fun startReplay(context: Context, recording: File) // 2× saved recording, Auto/VIS, source REPLAY, not recorded
     fun setMode(modeId: Int)                       // auto=0 or manual; restarts decoder; persists in state
     internal fun beginRx(modeId: Int)              // called by ReceiverService after startForeground
     internal fun stopCapture()                     // service/stop path
@@ -243,8 +251,28 @@ object SettingsStore {
     fun setTxOutputDevice(context: Context, id: Int)
     fun setPreferUnprocessed(context: Context, enabled: Boolean)
     fun setAutoSave(context: Context, enabled: Boolean)
+    fun setAutoRecord(context: Context, enabled: Boolean)
     fun setKeepScreenOn(context: Context, enabled: Boolean)
     fun setHaptics(context: Context, enabled: Boolean)
+}
+
+// core/RecordingStore.kt
+object RecordingStore {
+    val items: StateFlow<List<RecordingItem>>       // finished .wav files, newest first
+    fun init(context: Context)                      // drops stale .part files
+    fun refresh(context: Context)
+    fun delete(context: Context, item: RecordingItem)
+    fun clear(context: Context)
+    fun newRecorder(context: Context, prefix: String, sampleRate: Int): SessionRecorder?
+}
+// core/UpdateManager.kt
+object UpdateManager {
+    val state: StateFlow<UpdateState>               // Idle/Checking/UpToDate/Available/Downloading/Verifying/Ready/Error
+    fun checkForUpdates(context: Context)           // anonymous GitHub releases/latest
+    fun downloadUpdate(context: Context)            // ABI-selected APK -> filesDir/updates, SHA-256 required
+    fun cancelDownload()
+    fun install(context: Context): InstallOutcome   // NEEDS_PERMISSION opens "install unknown apps"
+    fun isNewerVersion(latest: String, current: String): Boolean
 }
 
 // core/AudioDevices.kt
@@ -264,16 +292,20 @@ object ExportUtils {
 ### Behavior
 
 - **RX**: mic AudioRecord (mono PCM16, try 48 kHz then 44.1 kHz fallback), source `UNPROCESSED` when available and `preferUnprocessed` else `MIC`; preferred input device from settings; read 20 ms chunks, `SstvNative.feed`; single receiver handle. A foreground service (`ReceiverService`, type `microphone`) owns the notification and keeps capture alive with the screen off. Controller singleton holds state so the UI can reconnect after recreation. Notification: small icon, "正在守听 SSTV", tap opens the app, "停止" action. On stop, fully release AudioRecord/handle. If AudioRecord or a native call fails, state gets an error, capture stops, and the service is stopped (don't leave a zombie notification).
-- **Polling**: one background poller (~20 Hz) reads `status`, parses JSON, updates `ReceiverState` (including the live `spectrum`/`waveform` arrays), and when `imageSeq` changes reads `image` and publishes a new `ReceivedFrame`; when `completedSeq` changes and autoSave is on, saves the finished image (complete or not; record source RX/DEMO, duration from elapsedMs, snr from status, complete from lastComplete). Telemetry should update even when no image. Do not recreate native handle for mode changes. Avoid blocking the main thread.
+- **Polling**: one background poller (~20 Hz) reads `status`, parses JSON, updates `ReceiverState` (including the live `spectrum`/`waveform` arrays), and when `imageSeq` changes reads `image` and publishes a new `ReceivedFrame`; when `completedSeq` changes and autoSave is on, saves the finished image (complete or not; source `REPLAY`/`DEMO`/`RX`, duration from elapsedMs, snr from status, complete from lastComplete). Telemetry should update even when no image. Do not recreate native handle for mode changes. Avoid blocking the main thread. With the default `autoSave=false`, the receive page's sticky bar calls `ArchiveStore.saveImage` itself (source derived from `state.replay`/`state.demo`); a saved image can be saved again as a copy.
+- **Manual save UI**: `ReceiverState.demo` and `.replay` are kept after a playback session ends naturally (so the save bar labels the source correctly); `listening=false`. Starting any new capture/stop resets them. `phase` COMPLETE/INCOMPLETE with a non-null frame shows the sticky "保存图像 / 再存一份" bar above the tab bar.
+- **Recording**: when `autoRecord` is true at session start, capture threads write every PCM chunk fed to the decoder to `filesDir/recordings/<rx|dm>_<epoch>_<rate>.wav.part` through `SessionRecorder`. Demo/playback is recorded except replay (`session.replay == true`, to avoid recursion); mic sessions too. On teardown the header sizes are finalised, `.part` is renamed to `.wav`, and `RecordingStore.refresh` runs; the file is deleted when no image was seen (`sawImage=false`) or recording failed. Recording is best-effort and must never break reception. Demo captures record only the source audio (no silence tail); replay adds its own tail.
+- **Replay**: `startReplay` stops TX/RX/current playback, creates a native receiver in Auto mode with the recording's sample rate, reads the saved WAV (WavIo handles stereo→mono), feeds at 2× real time plus a silence tail, and reuses the normal poller/auto-save/manual-save path. Replay is not recorded again. `stopDemo` stops replays too (both have `demo=true`); reuse `stopDemo` from UI for either.
 - **Demo EOF / ImageEnd**: the `sstv` decoder needs audio after the last transmitted line to emit the final rows + `ImageEnd`; the demo source therefore feeds a silence tail (currently 1.8 s) at 2× pace after the WAV ends. Real microphone audio keeps flowing naturally. Host tests feed a 1 s silence tail for the same reason.
 - **Mode**: `setMode` calls native setMode and updates state; UI persists nothing except runtime. Default on start is Auto (0) unless `startRx` got a mode. On manual mode, VIS is bypassed by the crate's sync acquisition; that's expected. For the demo, `startDemo` uses Auto (VIS) by default; manual setMode still works.
-- **RX/TX exclusion**: starting TX stops RX/demo and waits for capture thread release before playing; starting RX/demo stops TX. The UI will also call stop methods defensively. No simultaneous mic capture + audio playback.
+- **RX/TX exclusion**: starting TX stops RX/demo/replay and waits for capture thread release before playing; starting RX/demo/replay stops TX. The UI will also call stop methods defensively. No simultaneous mic capture + audio playback.
 - **TX**: AudioTrack 48 kHz mono PCM16, streaming; preferred output device from settings; request audio focus (USAGE_MEDIA / AUDIOFOCUS_GAIN) and abandon after. Encoder is created from ARGB pixels already at target mode dimensions. Feed chunks of 1920 samples; update TxState progress with totalSamples from encoderInfo when available, elapsed with sample count; at end wait for playback tail, release. `stop()` stops promptly. No foreground service for TX (the user operates the radio; keep screen awake via UI). `exportWav` creates a WAV (RIFF, PCM16, 48 kHz, mono) in `cacheDir/exports/`, returns File; Share via ExportUtils.
 - **Foreground service**: `ReceiverService` in manifest with `foregroundServiceType="microphone"`, permissions `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS` (optional, API 33+). Notification channel ID `sstvpoem_listening`. UI requests permissions; service assumes RECORD_AUDIO granted and reports error otherwise. START_NOT_STICKY; onDestroy stops capture. On Android 14+ call `startForeground(id, notification, FOREGROUND_SERVICE_TYPE_MICROPHONE)`.
 - **SettingsStore**: SharedPreferences file `settings`; init in Application; flush synchronously/commit or apply; expose StateFlow. Defaults as above. Device IDs invalid after reboot -> fall back to default when unavailable.
 - **ArchiveStore**: `filesDir/archive/` with PNG files and `index.json`; load on init; atomic-ish writes; keep `items` newest-first; update index on save/update/delete/clear; compute `storageBytes`. Save full-resolution PNG (mode dimensions) from ARGB; file names `sstv_<timestamp>_<modeId>.png` (unique). Export helpers: save to MediaStore `Pictures/SSTVPoem` (API 29+ no permission), share image via FileProvider authority `${applicationId}.files`, same helper for WAV. Add `res/xml/file_paths.xml` covering `files` (archive) and `cache` (exports). Do not request storage permissions.
 - **ModeCatalog**: implement the full table above in Kotlin; `blurb` short Chinese; `featured` = commonly used modes (Martin 1/2, Scottie 1/2, Robot 36/72, PD-50/90/120/160/180/240; Scottie DX and others non-featured, PD-290 non-featured). Family names as in table.
-- **Permissions** are handled by UI; TX/export/photo-picker need no storage permission. Mic permission must be requested before startRx; controller should still validate in service.
+- **Update**: `UpdateManager` reads `https://api.github.com/repos/dariondong/SSTVPoem/releases/latest` with a `User-Agent`; requires tag `v<semver>`, an APK and an exact `<apk>.sha256` asset. ABI pick: first APK containing `-<abi>` for each of `Build.SUPPORTED_ABIS` in order, then `universal`, then any legacy APK. Only `https://github.com/` asset URLs are accepted. Downloads stream to `filesDir/updates/`, progress is reported at most ~8 Hz, then SHA-256 is checked; mismatch deletes the temp file and shows an error. `install()` checks `canRequestPackageInstalls()` and opens `ACTION_MANAGE_UNKNOWN_APP_SOURCES` if needed; otherwise `ACTION_VIEW` with FileProvider URI + read grant. No silent install; no background periodic checks. About page triggers a check when opened and exposes manual retry.
+- **Permissions** are handled by UI; TX/export/photo-picker need no storage permission. Mic permission must be requested before startRx; controller should still validate in service. Release adds `INTERNET` and `REQUEST_INSTALL_PACKAGES`. FileProvider authority `${applicationId}.files` also exposes `files/updates/`.
 
 ## Build / CI
 

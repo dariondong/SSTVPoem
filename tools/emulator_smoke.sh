@@ -32,13 +32,36 @@ adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
 adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
 adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity
 sleep 4
+dismiss_anr
+# The launcher dialog can steal focus; bring the app back and dismiss again.
+adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity >/dev/null 2>&1 || true
+sleep 2
+dismiss_anr
+sleep 1
 
 capture_ui() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 \
     && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 || true
 }
 
+# Headless Pixel Launcher sometimes throws its own ANR dialog on top of the app.
+# hide_error_dialogs does not always suppress it; dismiss it wherever it shows up.
+dismiss_anr() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
+  adb pull /sdcard/ui.xml /tmp/ui-anr.xml >/dev/null 2>&1 || return 0
+  if grep -qE "isn't responding|is not responding|not responding" /tmp/ui-anr.xml; then
+    local wait_coords
+    wait_coords="$(python3 tools/emulator_tap.py /tmp/ui-anr.xml "Wait" any 2>/dev/null || true)"
+    if [ -n "${wait_coords}" ]; then
+      echo "Dismissing system ANR dialog"
+      adb shell input tap ${wait_coords}
+      sleep 1
+    fi
+  fi
+}
+
 tap_by_text() {
+  dismiss_anr
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
   adb pull /sdcard/ui.xml /tmp/ui-tap.xml >/dev/null 2>&1 || return 1
   local coords

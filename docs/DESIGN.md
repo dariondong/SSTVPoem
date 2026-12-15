@@ -90,8 +90,9 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 3. **Ink waterfall** directly below the plate: 72–88dp high, white background, signal density as black ink; red marker at 1900Hz. Frequency ticks at 1.2 / 1.5 / 1.9 / 2.3 kHz. It is a printerly spectrogram, not a neon waterfall.
 4. **Mode row** (tap opens mode sheet): `模式 / MODE` + `自动识别 · VIS` or current mode name + `更换` with an arrow. Hairlines above/below.
 5. **Telemetry table**: 4 columns separated by hairlines — 输入电平 (bar + dB), 信噪比 (dB), 进度 (%), 已用 (mm:ss). Label small, value large tabular.
-6. **Primary button**: full-width black rectangle 56dp, white label `开始守听` + small `START LISTENING`/arrow. While listening: white with 1.5dp black border, red square + `停止守听`. One-line secondary action: `播放演示信号` (underlined text) + micro note `音频只在本机处理`. 
-7. Footer: `今日 / TODAY` + one short original line (rotates by date), then the bottom tabs.
+6. **Primary button**: full-width black rectangle 56dp, white label `开始守听` + small `START LISTENING`/arrow. While listening: white with 1.5dp black border, red square + `停止守听`; demo/replay labels switch to `停止演示` / `停止回放`. One-line secondary action: `播放演示信号` (underlined text) + micro note `音频只在本机处理`. 
+7. **Sticky save bar** (when a complete/partial image exists): above the tab bar, 1dp ink top rule, white; left = status (`已收到` / `已自动保存` / `已保存`) + `模式 · 来源`, right = black `保存图像` or outlined `再存一份`. It never overlays the image; the scroll content adds bottom inset. Auto-save is off by default, so this is the default manual-save path. Demo/replay keep their source label after they finish. 
+8. Footer: `今日 / TODAY` + one short original line (rotates by date), then the bottom tabs.
 
 ### 02 编码 / Encoder
 - Title block: `02 / ENCODER`, `编码`, one line: `把一张图像，交给空气。`
@@ -105,9 +106,9 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - TX must stop RX first. RX must stop TX first. Never both at once.
 
 ### 03 档案 / Archive
-- Title block with count: `03 / ARCHIVE`, `档案`, `N 张来自空中的图像。`
-- Filter: `全部` / `收藏` as plain underlined text tabs. Optional: small mode filter is out of scope unless trivial.
-- Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail.
+- Title block with count: `03 / ARCHIVE`, `档案`, `从空中收到的，都在这里。`; aside switches between `IMAGES` and `RECORDINGS` counts.
+- Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings show a concise note, then hairline rows (timestamp, duration, size, source) with `回放解码` and red `删除`; empty state with a `去守听` link.
+- Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail. Bottom end marker `到底 / END OF ARCHIVE` (and `END OF RECORDINGS`).
 - Empty state: large blank plate with crop marks, copy, and a text link `去接收`.
 - Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `收藏`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `再次编码` may be added if the plumbing is simple.
 
@@ -121,10 +122,20 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
   - 保持屏幕常亮 while listening/playing (switch)
   - 触感反馈 (switch)
   - 音频输出设备 (bottom sheet)
-  - 自动保存收到的图像 (switch)
-  - 清空档案 (red text action; custom confirm)
-  - 版本, 源代码 (opens GitHub), and a factual privacy line.
+  - 自动保存收到的图像 (switch; off by default, manual save bar is the default)
+  - 接收时自动录音 (switch; on by default, WAV kept only for sessions with an image)
+  - 清空档案 / 清空录音 (red text actions; custom confirm, empty state disabled/faint)
+  - 关于 SSTVPoem (opens the full-screen About page; shows version)
+- All general/privacy/licence/source text moved out of Settings into About.
 - Custom switch: rectangular, 40×22dp, 1.5dp ink outline; on = ink fill with a white 16dp square; off = white with ink square. No Material Switch thumb.
+
+### 05 关于 / About
+- Full-screen page reached from `04 设置 → 关于 SSTVPoem`; top bar `← 设置` + `关于 ABOUT`; back returns to the same tab.
+- Identity block: keylined app icon, `关于 / ABOUT`, `SSTV POEM`, one-line description, version + Android; one concise epigraph.
+- `01 更新 / UPDATE`: flat wash panel with `当前 / CURRENT` and `最新 / LATEST` values, status line, optional release date/APK size; progress block only while downloading/verifying; black primary action (检查更新 / 下载并安装 / 安装更新 / 重试) with pixel caption; subordinate links (取消下载 / 查看更新内容 / 在 GitHub 查看) and a factual update privacy line. Errors use NoticeStrip; download only on explicit tap, install only after SHA-256 passes.
+- `02 信息 / INFO`: version, build type, Android/API, device, ABI, package; diagnostics copy row.
+- `03 隐私`, `04 许可与致谢`, `05 链接` (source, releases, issues, third-party notices). Release notes open in the standard bottom sheet, plain-text cleaned, with the GitHub original as the escape hatch.
+- No dark hero, no marketing cards, no badges beyond one signal red; same hairline/section rhythm as Settings.
 
 ## Bottom sheets and dialogs
 - White, full-width, square top corners, 1dp ink top rule, slide-up 180ms, black 40% scrim. No Material rounded sheet. Use BackHandler. Title row with label + `关闭`.
