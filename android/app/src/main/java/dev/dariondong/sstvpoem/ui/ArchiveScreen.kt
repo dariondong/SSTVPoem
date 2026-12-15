@@ -193,7 +193,7 @@ fun ArchiveScreen(
                 }
                 item(key = "rec-intro") {
                     Text(
-                        text = "守听/演示音频按设置自动记录；可快速解码或 2× 回放，图像在接收页保存。",
+                        text = "守听/演示音频按设置自动记录；可全速解码或 2× 回放，图像在接收页保存。",
                         style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 17.sp),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )

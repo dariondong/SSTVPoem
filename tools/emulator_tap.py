@@ -30,15 +30,22 @@ def main() -> int:
         if not m:
             continue
         x1, y1, x2, y2 = map(int, m.groups())
-        matches.append((text or desc, (x1 + x2) // 2, (y1 + y2) // 2, y1, y2))
+        exact = (text == query) or (desc == query)
+        matches.append((text or desc, (x1 + x2) // 2, (y1 + y2) // 2, y1, y2, exact))
     if not matches:
         print(f"not found: {query}", file=sys.stderr)
         return 2
+    # Prefer exact labels over text that merely contains the query. This keeps
+    # a prose line like "可全速解码或 2× 回放" from stealing a click meant for
+    # the "快速解码" action.
+    exact_matches = [item for item in matches if item[5]]
+    if exact_matches:
+        matches = exact_matches
     if which == "bottom":
         matches.sort(key=lambda item: item[3], reverse=True)
     elif which == "top":
         matches.sort(key=lambda item: item[3])
-    label, x, y, y1, y2 = matches[0]
+    label, x, y, y1, y2, _ = matches[0]
     print(f"[{which}] '{label}' bounds y={y1}..{y2} -> tap {x},{y}", file=sys.stderr)
     print(f"{x} {y}")
     return 0
