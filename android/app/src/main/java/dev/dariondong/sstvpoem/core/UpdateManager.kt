@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.Html
+import android.util.Log
+import android.util.Xml
 import androidx.core.content.FileProvider
 import dev.dariondong.sstvpoem.BuildConfig
 import kotlinx.coroutines.CancellationException
@@ -20,8 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.IOException
+import java.io.StringReader
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -87,6 +92,7 @@ object UpdateManager {
 
     private const val API_LATEST =
         "https://api.github.com/repos/dariondong/SSTVPoem/releases/latest"
+    private const val TAG = "SSTVPoemUpdate"
     private const val UPDATE_DIR = "updates"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -272,7 +278,26 @@ object UpdateManager {
 
     // ----------------------------------------------------------------- network
 
+    /**
+     * GitHub's anonymous API allows only 60 requests/hour per IP, and CI/shared
+     * NAT ranges hit that often. The API is tried first because it gives full
+     * release metadata; if it fails (403/429/network), fall back to the public
+     * release redirect + Atom feed + conventional asset URLs, which are not
+     * API-rate-limited. Downloads and SHA-256 files always come from the same
+     * github.com release URLs either way.
+     */
     private fun fetchLatestRelease(): UpdateRelease {
+        return try {
+            fetchApiRelease()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (t: Throwable) {
+            Log.w(TAG, "GitHub API release lookup failed; trying web fallback", t)
+            fetchWebRelease()
+        }
+    }
+
+    private fun fetchApiRelease(): UpdateRelease {
         val json = httpGetText(API_LATEST, accept = "application/vnd.github+json")
         val root = try {
             JSONObject(json)
@@ -337,6 +362,161 @@ object UpdateManager {
         )
     }
 
+    /**
+     * Rate-limit-free fallback: `/releases/latest` redirect gives the tag,
+     * `/releases.atom` gives notes/date/title, and asset names follow the
+     * release convention (`SSTVPoem-<tag>-<abi>.apk` + `.sha256`, with a
+     * `-universal` and legacy no-suffix candidate). A candidate is accepted
+     * only if its `.sha256` asset exists and contains a 64-hex digest.
+     */
+    private fun fetchWebRelease(): UpdateRelease {
+        val tag = resolveLatestTag()
+        val versionName = tag.removePrefix("v").removePrefix("V")
+        if (parseVersion(versionName) == null) {
+            throw UpdateException("无法解析最新版本号（$tag）。")
+        }
+        val candidates = LinkedHashSet<String>()
+        for (abi in Build.SUPPORTED_ABIS) {
+            candidates.add("SSTVPoem-$tag-$abi.apk")
+        }
+        candidates.add("SSTVPoem-$tag-universal.apk")
+        candidates.add("SSTVPoem-$tag.apk")
+
+        val base = "https://github.com/dariondong/SSTVPoem/releases/download/$tag"
+        for (name in candidates) {
+            val apkUrl = "$base/$name"
+            val shaUrl = "$apkUrl.sha256"
+            val shaText = try {
+                httpGetText(shaUrl, accept = "text/plain")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                continue
+            }
+            if (parseSha256(shaText) == null) continue
+            val meta = try {
+                fetchAtomMeta(tag)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                null
+            }
+            return UpdateRelease(
+                tagName = tag,
+                versionName = versionName,
+                title = meta?.title?.ifBlank { "SSTVPoem $tag" } ?: "SSTVPoem $tag",
+                notes = meta?.notes.orEmpty().take(MAX_NOTES_CHARS),
+                publishedAt = meta?.updatedAt.orEmpty(),
+                htmlUrl = "https://github.com/dariondong/SSTVPoem/releases/tag/$tag",
+                apkName = name,
+                apkUrl = apkUrl,
+                apkSize = 0L,
+                shaUrl = shaUrl,
+            )
+        }
+        throw UpdateException("该 Release 没有适用于本机的 APK 附件，请前往 GitHub 查看。")
+    }
+
+    private fun resolveLatestTag(): String {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://github.com/dariondong/SSTVPoem/releases/latest").openConnection() as HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("Accept", "text/html")
+                setRequestProperty("User-Agent", userAgent())
+            }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location").orEmpty()
+                val marker = "/releases/tag/"
+                val index = location.indexOf(marker)
+                if (index >= 0) {
+                    val candidate = location.substring(index + marker.length)
+                        .substringBefore('?')
+                        .substringBefore('#')
+                        .trimEnd('/')
+                    if (candidate.startsWith("v") && parseVersion(candidate) != null) {
+                        return candidate
+                    }
+                }
+            }
+            throw UpdateException("无法读取最新版本标签（HTTP $code）。")
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private data class AtomMeta(val title: String, val notes: String, val updatedAt: String)
+
+    /** Reads the first Atom entry, which is the latest published release. */
+    private fun fetchAtomMeta(expectedTag: String): AtomMeta? {
+        val xml = httpGetText(
+            "https://github.com/dariondong/SSTVPoem/releases.atom",
+            accept = "application/atom+xml",
+        )
+        val parser = Xml.newPullParser()
+        parser.setInput(StringReader(xml))
+        var inEntry = false
+        var field: String? = null
+        var link = ""
+        val title = StringBuilder()
+        val updated = StringBuilder()
+        val content = StringBuilder()
+        var done = false
+        while (!done) {
+            val event = parser.next()
+            if (event == XmlPullParser.END_DOCUMENT) break
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "entry" -> inEntry = true
+                        "link" -> if (inEntry && link.isEmpty()) {
+                            val href = parser.getAttributeValue(null, "href") ?: ""
+                            if (href.contains("/releases/tag/")) link = href
+                        }
+                        "title" -> if (inEntry) field = "title"
+                        "updated" -> if (inEntry) field = "updated"
+                        "content" -> if (inEntry) field = "content"
+                    }
+                }
+                XmlPullParser.TEXT -> {
+                    if (inEntry && field != null) {
+                        when (field) {
+                            "title" -> title.append(parser.text)
+                            "updated" -> updated.append(parser.text)
+                            "content" -> content.append(parser.text)
+                        }
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    when (parser.name) {
+                        "title", "updated", "content" -> if (inEntry) field = null
+                        "entry" -> if (inEntry) {
+                            inEntry = false
+                            done = true
+                        }
+                    }
+                }
+            }
+        }
+        if (!link.endsWith("/releases/tag/$expectedTag")) return null
+        val notes = try {
+            Html.fromHtml(content.toString(), Html.FROM_HTML_MODE_LEGACY).toString()
+        } catch (t: Throwable) {
+            content.toString()
+        }
+        return AtomMeta(
+            title = title.toString().trim(),
+            notes = notes.trim(),
+            updatedAt = updated.toString().trim(),
+        )
+    }
+
+    private fun userAgent(): String = "SSTVPoem/${BuildConfig.VERSION_NAME} (Android)"
+
     private fun httpGetText(url: String, accept: String): String {
         var connection: HttpURLConnection? = null
         try {
@@ -346,7 +526,7 @@ object UpdateManager {
                 instanceFollowRedirects = true
                 requestMethod = "GET"
                 setRequestProperty("Accept", accept)
-                setRequestProperty("User-Agent", "SSTVPoem/${BuildConfig.VERSION_NAME} (Android)")
+                setRequestProperty("User-Agent", userAgent())
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             }
             val code = connection.responseCode
@@ -393,7 +573,7 @@ object UpdateManager {
                 instanceFollowRedirects = true
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/octet-stream")
-                setRequestProperty("User-Agent", "SSTVPoem/${BuildConfig.VERSION_NAME} (Android)")
+                setRequestProperty("User-Agent", userAgent())
             }
             val code = connection.responseCode
             if (code == 403 || code == 429) {

@@ -17,33 +17,6 @@ adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
-# CI now publishes per-ABI APKs plus a universal one. The emulator is x86_64.
-APK="$(ls dist/*x86_64*.apk 2>/dev/null | head -n1 || true)"
-if [ -z "${APK}" ]; then
-  APK="$(ls dist/*universal*.apk 2>/dev/null | head -n1 || true)"
-fi
-if [ -z "${APK}" ]; then
-  echo "no x86_64/universal APK in dist/" >&2
-  exit 1
-fi
-echo "Installing ${APK}"
-adb install -r "${APK}"
-adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
-adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
-adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity
-sleep 4
-dismiss_anr
-# The launcher dialog can steal focus; bring the app back and dismiss again.
-adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity >/dev/null 2>&1 || true
-sleep 2
-dismiss_anr
-sleep 1
-
-capture_ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 \
-    && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 || true
-}
-
 # Headless Pixel Launcher sometimes throws its own ANR dialog on top of the app.
 # hide_error_dialogs does not always suppress it; dismiss it wherever it shows up.
 dismiss_anr() {
@@ -58,6 +31,36 @@ dismiss_anr() {
       sleep 1
     fi
   fi
+}
+
+# CI now publishes per-ABI APKs plus a universal one. The emulator is x86_64.
+APK="$(ls dist/*x86_64*.apk 2>/dev/null | head -n1 || true)"
+if [ -z "${APK}" ]; then
+  APK="$(ls dist/*universal*.apk 2>/dev/null | head -n1 || true)"
+fi
+if [ -z "${APK}" ]; then
+  echo "no x86_64/universal APK in dist/" >&2
+  exit 1
+fi
+echo "Installing ${APK}"
+adb install -r "${APK}"
+adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
+adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
+# Let the in-app updater hand the verified APK straight to the package installer.
+# (The app still checks canRequestPackageInstalls(); QA pre-grants it via appops.)
+adb shell appops set dev.dariondong.sstvpoem REQUEST_INSTALL_PACKAGES allow || true
+adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity
+sleep 4
+dismiss_anr
+# The launcher dialog can steal focus; bring the app back and dismiss again.
+adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity >/dev/null 2>&1 || true
+sleep 2
+dismiss_anr
+sleep 1
+
+capture_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 \
+    && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 || true
 }
 
 tap_by_text() {
@@ -221,8 +224,8 @@ sleep 1
 if tap_by_text "关于 SSTVPoem"; then
   sleep 2
   shot 18-about.png
-  # The page checks GitHub on open; allow network + layout to settle.
-  sleep 6
+  # The page checks GitHub on open; allow API/fallback + layout to settle.
+  sleep 10
   shot 19-about-update.png
   capture_ui screens/ui-about.xml
   if tap_by_text "查看更新内容"; then
@@ -230,6 +233,48 @@ if tap_by_text "关于 SSTVPoem"; then
     shot 20-release-notes.png
     adb shell input keyevent 4
     sleep 1
+  fi
+
+  # Optional real self-update check. Run with release_tag=<older release> and
+  # update_test=true, after a newer release is published. The About page must
+  # be showing an update; tap through download, SHA-256 verification, the
+  # Android installer, then report the installed version.
+  if [ "${UPDATE_TEST:-false}" = "true" ]; then
+    if tap_by_text "下载并安装"; then
+      sleep 3
+      shot 21-update-downloading.png
+      capture_ui screens/ui-update-downloading.xml
+      ready=0
+      for _ in $(seq 1 60); do
+        if tap_by_text "安装更新"; then
+          ready=1
+          break
+        fi
+        sleep 2
+      done
+      if [ "${ready}" = "1" ]; then
+        sleep 2
+        shot 22-update-ready.png
+        sleep 2
+        capture_ui screens/ui-installer.xml
+        if tap_by_text "Update"; then
+          echo "tapped installer Update"
+        elif tap_by_text "Install"; then
+          echo "tapped installer Install"
+        else
+          echo "installer confirm button not found; see ui-installer.xml"
+        fi
+        sleep 8
+        shot 23-update-installed.png
+        capture_ui screens/ui-after-install.xml
+        echo "Version after installer: $(adb shell dumpsys package dev.dariondong.sstvpoem | grep versionName | head -n1)"
+      else
+        echo "update never reached READY; see ui-update-downloading.xml"
+        capture_ui screens/ui-update-not-ready.xml
+      fi
+    else
+      echo "no update offered on About page; see ui-about.xml"
+    fi
   fi
   adb shell input keyevent 4
   sleep 1

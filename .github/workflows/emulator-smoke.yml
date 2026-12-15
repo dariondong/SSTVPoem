@@ -10,6 +10,10 @@ on:
         description: "Install this release tag's x86_64 APK (e.g. v0.2.0) instead of the latest CI artifact; used for self-update QA."
         required: false
         default: ""
+      update_test:
+        description: "Try the in-app update from the installed release to the latest release (use with an older release_tag)."
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -48,6 +52,8 @@ jobs:
 
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          UPDATE_TEST: ${{ inputs.update_test }}
         with:
           api-level: 35
           target: google_apis
