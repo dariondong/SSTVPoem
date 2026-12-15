@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Emulator smoke test, run inside reactivecircus/android-emulator-runner.
+# The action executes each line of its `script:` input separately, so all the
+# multi-line logic lives here and the workflow calls this file as one command.
+#
+# It expects dist/*.apk and tools/emulator_tap.py in the working directory.
+set -uxo pipefail
+
+mkdir -p screens
+adb wait-for-device
+
+# Headless emulators can show their own launcher ANR dialog; suppress system
+# error dialogs so screenshots show the app under test. We still capture app
+# logcat below.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+
+adb install -r dist/*.apk
+adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
+adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
+adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity
+sleep 4
+
+capture_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 \
+    && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 || true
+}
+
+tap_by_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  adb pull /sdcard/ui.xml /tmp/ui-tap.xml >/dev/null 2>&1 || return 1
+  local coords
+  coords="$(python3 tools/emulator_tap.py /tmp/ui-tap.xml "$1" "${2:-any}" 2>/dev/null)" || return 1
+  adb shell input tap $coords
+}
+
+shot() {
+  adb exec-out screencap -p > "screens/$1"
+}
+
+adb shell wm size > screens/wm-size.txt
+shot 01-receive-idle.png
+capture_ui screens/ui-receive.xml
+
+# Scroll the receive page to reach the demo link and epigraph.
+adb shell input swipe 540 1800 540 1000 400
+sleep 1
+shot 02-receive-scrolled.png
+capture_ui screens/ui-receive-scrolled.xml
+if tap_by_text "播放演示信号"; then
+  sleep 2
+  shot 03-receive-demo-listening.png
+  sleep 7
+  shot 04-receive-demo-image.png
+  sleep 16
+  shot 05-receive-demo-complete.png
+  capture_ui screens/ui-receive-complete.xml
+else
+  echo "demo button not found by text; see ui-receive-scrolled.xml"
+fi
+
+# 03 Archive tab, open the first contact-sheet tile if one exists.
+adb shell input tap 675 2280
+sleep 3
+shot 06-archive.png
+capture_ui screens/ui-archive.xml
+if tap_by_text "点按查看"; then
+  sleep 3
+  shot 07-archive-detail.png
+  capture_ui screens/ui-archive-detail.xml
+  adb shell input keyevent 4
+  sleep 2
+else
+  echo "archive tile not found by content-desc"
+fi
+
+# 02 Encode.
+adb shell input tap 405 2280
+sleep 3
+shot 08-encode.png
+capture_ui screens/ui-encode.xml
+
+# 04 Settings + scroll down.
+adb shell input tap 945 2280
+sleep 3
+shot 09-settings.png
+capture_ui screens/ui-settings.xml
+adb shell input swipe 540 1800 540 900 400
+sleep 1
+shot 10-settings-lower.png
+
+# Back to 01, open the mode sheet.
+adb shell input tap 135 2280
+sleep 2
+if tap_by_text "更换"; then
+  sleep 2
+  shot 11-mode-sheet.png
+  capture_ui screens/ui-mode-sheet.xml
+  adb shell input keyevent 4
+  sleep 1
+else
+  echo "mode row not found by text"
+fi
+
+# App logcat (only the app process, if it is still alive).
+PID="$(adb shell pidof dev.dariondong.sstvpoem 2>/dev/null | tr -d '\r' || true)"
+if [ -n "${PID:-}" ]; then
+  adb logcat -d --pid="${PID}" > screens/logcat-app.txt || true
+fi
+adb logcat -d -s AndroidRuntime:E > screens/logcat-crash.txt || true
+exit 0
