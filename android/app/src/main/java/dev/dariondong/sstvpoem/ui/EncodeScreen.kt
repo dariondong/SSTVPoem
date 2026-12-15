@@ -78,7 +78,13 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     var useFit by rememberSaveable { mutableStateOf(settings.encodeUseFit) }
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var sourceLabel by remember { mutableStateOf("") }
-    var editorSource by remember { mutableStateOf<Bitmap?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editorBase by remember { mutableStateOf<Bitmap?>(null) }
+    var editorLayers by remember { mutableStateOf<List<EditLayer>>(emptyList()) }
+    var editorProjectId by remember { mutableStateOf<String?>(null) }
+    var editorOriginLabel by remember { mutableStateOf("") }
+    var editProjects by remember { mutableStateOf<List<EditProjectMeta>>(emptyList()) }
+    var showEditsSheet by remember { mutableStateOf(false) }
     var loadingSource by remember { mutableStateOf(true) }
     var sourceProblem by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -117,6 +123,12 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        editProjects = withContext(Dispatchers.IO) {
+            runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -132,6 +144,10 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 if (bmp != null) {
                     sourceBitmap = bmp
                     sourceLabel = "来自相册"
+                    editorBase = null
+                    editorLayers = emptyList()
+                    editorProjectId = null
+                    editorOriginLabel = ""
                 } else {
                     sourceProblem = "无法读取这张图像，请换一张试试。"
                 }
@@ -158,9 +174,75 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             if (bmp != null) {
                 sourceBitmap = bmp
                 sourceLabel = "内置测试卡"
+                editorBase = null
+                editorLayers = emptyList()
+                editorProjectId = null
+                editorOriginLabel = ""
             } else {
                 sourceProblem = "内置测试卡缺失，请从相册选择一张图像。"
             }
+        }
+    }
+
+    fun openEditor() {
+        val current = sourceBitmap ?: return
+        stopPlaybackIfNeeded()
+        notice = null
+        sourceProblem = null
+        if (editorBase == null) {
+            editorBase = current
+            editorLayers = emptyList()
+            editorOriginLabel = sourceLabel
+            editorProjectId = null
+        }
+        showEditor = true
+    }
+
+    fun openEditsSheet() {
+        stopPlaybackIfNeeded()
+        notice = null
+        coroutineScope.launch {
+            editProjects = withContext(Dispatchers.IO) {
+                runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+            }
+            showEditsSheet = true
+        }
+    }
+
+    fun openSavedEdit(meta: EditProjectMeta) {
+        stopPlaybackIfNeeded()
+        notice = null
+        coroutineScope.launch {
+            val project = withContext(Dispatchers.IO) {
+                runCatching { EditProjectStore.load(context.applicationContext, meta.id) }.getOrNull()
+            }
+            if (project == null) {
+                notice = "无法打开这条编辑记录。"
+                return@launch
+            }
+            val flattened = withContext(Dispatchers.Default) {
+                runCatching { renderLayers(project.base, project.layers, context.applicationContext) }.getOrNull()
+            } ?: project.base
+            sourceBitmap = flattened
+            sourceLabel = "已编辑图像"
+            sourceProblem = null
+            editorBase = project.base
+            editorLayers = project.layers
+            editorOriginLabel = project.meta.sourceLabel.ifBlank { "图像" }
+            editorProjectId = project.meta.id
+            showEditsSheet = false
+            showEditor = true
+        }
+    }
+
+    fun deleteSavedEdit(meta: EditProjectMeta) {
+        coroutineScope.launch {
+            withContext(Dispatchers.IO) { EditProjectStore.delete(context.applicationContext, meta.id) }
+            editProjects = withContext(Dispatchers.IO) {
+                runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+            }
+            if (editorProjectId == meta.id) editorProjectId = null
+            notice = "已删除编辑记录：${meta.name}"
         }
     }
 
@@ -471,18 +553,29 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
                     )
                     TextAction(
-                        text = "加文字",
-                        onClick = {
-                            val current = sourceBitmap
-                            if (current != null) {
-                                stopPlaybackIfNeeded()
-                                notice = null
-                                sourceProblem = null
-                                editorSource = current
-                            }
-                        },
+                        text = "编辑图像",
+                        onClick = { openEditor() },
                         underlined = true,
                         enabled = !loadingSource && sourceBitmap != null,
+                    )
+                }
+
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextAction(
+                        text = "编辑记录",
+                        onClick = { openEditsSheet() },
+                        underlined = true,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (editProjects.isEmpty()) "完成后自动保存，可反复打开继续编辑"
+                        else "${editProjects.size} 条已保存编辑，可反复打开",
+                        style = PoemType.meta.copy(fontSize = 11.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
@@ -731,6 +824,65 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        if (showEditsSheet) {
+            PoemBottomSheet(
+                title = "之前的编辑",
+                cnLabel = "编辑",
+                enLabel = "EDIT RECORDS",
+                onDismiss = { showEditsSheet = false },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        "这里保存的是可编辑文档：底图 + 文字/图形层。打开后可继续修改，完成时再次自动保存。",
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (editProjects.isEmpty()) {
+                        Text(
+                            "还没有保存的编辑。在编码页点“编辑图像”添加文字/图形，完成后就会出现在这里。",
+                            style = PoemType.meta.copy(fontSize = 12.sp),
+                        )
+                    } else {
+                        editProjects.forEach { meta ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(meta.name, style = PoemType.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${meta.sourceLabel.ifBlank { "图像" }} · ${editProjectStamp(meta.createdAtEpochMs)} · ${meta.layerCount} 层",
+                                        style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                TextAction(
+                                    text = "打开",
+                                    onClick = { openSavedEdit(meta) },
+                                    underlined = true,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                TextAction(
+                                    text = "删除",
+                                    onClick = { deleteSavedEdit(meta) },
+                                    color = Signal,
+                                )
+                            }
+                            Rule()
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
         if (showOutputSheet) {
             DevicePickerSheet(
                 title = "音频输出",
@@ -747,22 +899,43 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             )
         }
 
-        val editing = editorSource
-        if (editing != null) {
-            ImageEditorScreen(
-                source = editing,
-                applyLabel = "用于编码",
-                onCancel = { editorSource = null },
-                onApply = { edited ->
-                    sourceBitmap = edited
-                    sourceLabel = "已加文字"
-                    sourceProblem = null
-                    notice = "已把文字写入编码图像"
-                    editorSource = null
-                },
-                modifier = Modifier.fillMaxSize(),
-                applySystemInsets = false,
-            )
+        if (showEditor) {
+            val base = editorBase ?: sourceBitmap
+            if (base != null) {
+                ImageEditorScreen(
+                    source = base,
+                    applyLabel = "用于编码",
+                    onCancel = { showEditor = false },
+                    onApply = { edited, newLayers ->
+                        sourceBitmap = edited
+                        sourceLabel = "已编辑图像"
+                        sourceProblem = null
+                        notice = "已写入编码图像；编辑已保存，可再次打开"
+                        editorLayers = newLayers
+                        showEditor = false
+                        val origin = editorOriginLabel.ifBlank { "图像" }
+                        val existingId = editorProjectId
+                        coroutineScope.launch {
+                            val meta = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    EditProjectStore.save(context.applicationContext, base, newLayers, origin, existingId)
+                                }.getOrNull()
+                            }
+                            if (meta != null) {
+                                editorProjectId = meta.id
+                                editProjects = withContext(Dispatchers.IO) {
+                                    runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+                                }
+                            } else {
+                                notice = "编辑已应用，但编辑记录保存失败。"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    applySystemInsets = false,
+                    initialLayers = editorLayers,
+                )
+            }
         }
     }
 }

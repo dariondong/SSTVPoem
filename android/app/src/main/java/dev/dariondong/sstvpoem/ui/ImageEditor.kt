@@ -8,13 +8,12 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,13 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -46,16 +43,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +72,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -148,12 +150,6 @@ private data class TextBlock(
     val y: Float,
 )
 
-private data class EditorDragSession(
-    val movingId: Long?,
-    val base: List<EditLayer>,
-    val start: Offset,
-)
-
 /**
  * Renders every annotation layer onto a copy of [source]. The original is not
  * touched. Text is wrapped/clamped to the image; shapes use the same normalised
@@ -177,39 +173,51 @@ fun renderLayers(source: Bitmap, layers: List<EditLayer>, context: Context): Bit
 }
 
 /**
- * Full-screen free canvas: add multiple text layers, arrows, rectangles and
- * freehand brush strokes. Elements can be dragged directly on the preview (or
- * selected from the layer strip), recoloured, resized, undone and deleted.
+ * Standard canvas editor: pinch-zoom/pan the image, tap an element to show a
+ * bounding box with drag handles, drag to move/resize, edit text in a sheet,
+ * adjust colour/size/width in a fixed bottom toolbar. All annotations are in
+ * image-normalised coordinates so zoom and preview resolution never change the
+ * result.
  */
 @Composable
 fun ImageEditorScreen(
     source: Bitmap,
     applyLabel: String,
     onCancel: () -> Unit,
-    onApply: (Bitmap) -> Unit,
+    onApply: (Bitmap, List<EditLayer>) -> Unit,
     modifier: Modifier = Modifier,
     applySystemInsets: Boolean = false,
+    initialLayers: List<EditLayer> = emptyList(),
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val handleHitPx = with(density) { 24.dp.toPx() }
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val typeface = remember(appContext) { captionTypeface(appContext) }
     val previewSource = remember(source) { scaleDownForPreview(source) }
 
-    val layersState = remember { mutableStateOf<List<EditLayer>>(emptyList()) }
+    val layersState = remember { mutableStateOf(initialLayers) }
     val selectedIdState = remember { mutableStateOf<Long?>(null) }
     val toolState = remember { mutableStateOf(EditorTool.MOVE) }
     val draftState = remember { mutableStateOf<EditLayer?>(null) }
     val undoState = remember { mutableStateOf<List<List<EditLayer>>>(emptyList()) }
-    val nextIdState = remember { mutableLongStateOf(1L) }
+    val redoState = remember { mutableStateOf<List<List<EditLayer>>>(emptyList()) }
+    val nextIdState = remember { mutableLongStateOf((initialLayers.maxOfOrNull { it.id } ?: 0L) + 1L) }
     val defaultColorState = remember { mutableStateOf(CaptionColor.INK) }
     val defaultTextSizeState = remember { mutableFloatStateOf(0.085f) }
     val defaultStrokeState = remember { mutableFloatStateOf(0.012f) }
     val defaultPlateState = remember { mutableStateOf(true) }
+    val zoomState = remember { mutableFloatStateOf(1f) }
+    val panState = remember { mutableStateOf(Offset.Zero) }
     val canvasSizeState = remember { mutableStateOf(IntSize.Zero) }
+    val textFocus = remember { FocusRequester() }
+    var showTextSheet by remember { mutableStateOf(false) }
+    var editingTextId by remember { mutableStateOf<Long?>(null) }
+    var textDraft by remember { mutableStateOf("") }
     var applying by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -219,7 +227,6 @@ fun ImageEditorScreen(
     val selectedText = selected as? TextLayer
     val tool = toolState.value
     val draft = draftState.value
-    val undoSize = undoState.value.size
 
     fun hapticTap() {
         if (settings.haptics) {
@@ -227,51 +234,202 @@ fun ImageEditorScreen(
         }
     }
 
-    fun pushUndo(snapshot: List<EditLayer> = layersState.value) {
-        undoState.value = (undoState.value + listOf(snapshot)).takeLast(30)
+    fun pushHistory(snapshot: List<EditLayer> = layersState.value) {
+        undoState.value = (undoState.value + listOf(snapshot)).takeLast(40)
+        redoState.value = emptyList()
     }
 
-    fun updateSelected(transform: (EditLayer) -> EditLayer) {
-        val id = selectedIdState.value ?: return
-        layersState.value = layersState.value.map { if (it.id == id) transform(it) else it }
-    }
-
-    fun appendText(snippet: String) {
-        val id = selectedIdState.value ?: return
-        layersState.value = layersState.value.map { layer ->
-            if (layer.id == id && layer is TextLayer) {
-                val next = if (layer.text.isBlank()) snippet else "${layer.text.trimEnd()} $snippet"
-                layer.copy(text = next.take(MAX_TEXT_CHARS))
-            } else {
-                layer
+    fun syncDefaults(layer: EditLayer) {
+        defaultColorState.value = layer.color
+        when (layer) {
+            is TextLayer -> {
+                defaultTextSizeState.value = layer.size
+                defaultPlateState.value = layer.plate
             }
+            is ArrowLayer -> defaultStrokeState.value = layer.stroke
+            is RectLayer -> defaultStrokeState.value = layer.stroke
+            is StrokeLayer -> defaultStrokeState.value = layer.stroke
         }
     }
 
-    fun addText() {
-        val count = layersState.value.count { it is TextLayer } + 1
-        val id = nextIdState.value
-        nextIdState.value += 1L
-        pushUndo()
-        layersState.value = layersState.value + TextLayer(
-            id = id,
-            name = "文字 $count",
-            text = "",
-            color = defaultColorState.value,
-            size = defaultTextSizeState.value,
-            x = 0.5f,
-            y = 0.5f,
-            plate = defaultPlateState.value,
-        )
-        selectedIdState.value = id
-        toolState.value = EditorTool.MOVE
+    fun selectLayer(layer: EditLayer) {
+        selectedIdState.value = layer.id
+        syncDefaults(layer)
+    }
+
+    fun restoreLayers(next: List<EditLayer>) {
+        layersState.value = next
+        val sel = next.firstOrNull { it.id == selectedIdState.value }
+        if (sel == null) selectedIdState.value = null else syncDefaults(sel)
         draftState.value = null
+        showTextSheet = false
+        focusManager.clearFocus()
+    }
+
+    fun undo() {
+        val previous = undoState.value.lastOrNull() ?: return
+        redoState.value = (redoState.value + listOf(layersState.value)).takeLast(40)
+        undoState.value = undoState.value.dropLast(1)
+        restoreLayers(previous)
+    }
+
+    fun redo() {
+        val next = redoState.value.lastOrNull() ?: return
+        undoState.value = (undoState.value + listOf(layersState.value)).takeLast(40)
+        redoState.value = redoState.value.dropLast(1)
+        restoreLayers(next)
+    }
+
+    fun chooseTool(next: EditorTool) {
+        focusManager.clearFocus()
+        toolState.value = next
+        draftState.value = null
+        if (next != EditorTool.MOVE) selectedIdState.value = null
         error = null
+    }
+
+    // ----------------------------------------------------------- view + hit tests
+
+    val fitFactor: Float = if (previewSource.width <= 0 || previewSource.height <= 0) 1f else {
+        val cs = canvasSizeState.value
+        if (cs.width <= 0 || cs.height <= 0) 1f else min(
+            cs.width.toFloat() / previewSource.width.toFloat(),
+            cs.height.toFloat() / previewSource.height.toFloat(),
+        )
+    }
+
+    fun fitScale(cs: IntSize, zoom: Float): Float {
+        if (cs.width <= 0 || cs.height <= 0) return 1f
+        return min(
+            cs.width.toFloat() / previewSource.width.toFloat(),
+            cs.height.toFloat() / previewSource.height.toFloat(),
+        ) * zoom
+    }
+
+    fun imageSize(cs: IntSize, zoom: Float): Size {
+        val scale = fitScale(cs, zoom)
+        return Size(previewSource.width * scale, previewSource.height * scale)
+    }
+
+    fun imageOrigin(cs: IntSize, zoom: Float, pan: Offset): Offset {
+        val disp = imageSize(cs, zoom)
+        return Offset((cs.width - disp.width) / 2f + pan.x, (cs.height - disp.height) / 2f + pan.y)
+    }
+
+    fun normToScreen(norm: Offset, cs: IntSize, zoom: Float, pan: Offset): Offset {
+        val disp = imageSize(cs, zoom)
+        val origin = imageOrigin(cs, zoom, pan)
+        return Offset(origin.x + norm.x * disp.width, origin.y + norm.y * disp.height)
+    }
+
+    fun screenToNorm(screen: Offset, cs: IntSize, zoom: Float, pan: Offset): Offset {
+        val disp = imageSize(cs, zoom)
+        val origin = imageOrigin(cs, zoom, pan)
+        return Offset(
+            ((screen.x - origin.x) / disp.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
+            ((screen.y - origin.y) / disp.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
+        )
+    }
+
+    fun clampPan(pan: Offset, cs: IntSize, zoom: Float): Offset {
+        val disp = imageSize(cs, zoom)
+        val maxX = max(0f, (disp.width - cs.width) / 2f)
+        val maxY = max(0f, (disp.height - cs.height) / 2f)
+        return Offset(pan.x.coerceIn(-maxX, maxX), pan.y.coerceIn(-maxY, maxY))
+    }
+
+    fun currentHandlesScreen(): List<Pair<EditHandle, Offset>> {
+        val layer = layersState.value.firstOrNull { it.id == selectedIdState.value } ?: return emptyList()
+        val cs = canvasSizeState.value
+        if (cs.width <= 0 || cs.height <= 0) return emptyList()
+        val bounds = layerBoundsNorm(layer, previewSource.width, previewSource.height, typeface) ?: return emptyList()
+        return handlesFor(layer, bounds).map { (handle, point) ->
+            handle to normToScreen(point, cs, zoomState.value, panState.value)
+        }
+    }
+
+    fun zoomBy(factor: Float) {
+        val cs = canvasSizeState.value
+        if (cs.width <= 0 || cs.height <= 0) return
+        val old = zoomState.value
+        val next = (old * factor).coerceIn(1f, 8f)
+        val k = next / old
+        zoomState.value = next
+        panState.value = clampPan(panState.value * k, cs, next)
+    }
+
+    fun resetView() {
+        zoomState.value = 1f
+        panState.value = Offset.Zero
+    }
+
+    fun openAddText() {
+        focusManager.clearFocus()
+        editingTextId = null
+        textDraft = ""
+        showTextSheet = true
+    }
+
+    fun openEditText(layer: TextLayer) {
+        focusManager.clearFocus()
+        editingTextId = layer.id
+        textDraft = layer.text
+        showTextSheet = true
+    }
+
+    fun appendTextDraft(snippet: String) {
+        val next = if (textDraft.isBlank()) snippet else "${textDraft.trimEnd()} $snippet"
+        textDraft = next.take(90)
+    }
+
+    fun confirmText() {
+        val content = textDraft.trim()
+        if (content.isEmpty()) return
+        val editId = editingTextId
+        if (editId != null) {
+            val current = layersState.value.firstOrNull { it.id == editId } as? TextLayer ?: return
+            if (current.text != content) {
+                pushHistory()
+                layersState.value = layersState.value.map {
+                    if (it.id == editId) current.copy(text = content.take(90)) else it
+                }
+            }
+        } else {
+            val id = nextIdState.value
+            nextIdState.value += 1L
+            val cs = canvasSizeState.value
+            val at = if (cs.width > 0 && cs.height > 0) {
+                screenToNorm(Offset(cs.width / 2f, cs.height / 2f), cs, zoomState.value, panState.value)
+            } else {
+                Offset(0.5f, 0.5f)
+            }
+            val count = layersState.value.count { it is TextLayer } + 1
+            val layer = TextLayer(
+                id = id,
+                name = "文字 $count",
+                text = content.take(90),
+                color = defaultColorState.value,
+                size = defaultTextSizeState.value,
+                x = at.x.coerceIn(0.1f, 0.9f),
+                y = at.y.coerceIn(0.1f, 0.9f),
+                plate = defaultPlateState.value,
+            )
+            pushHistory()
+            layersState.value = layersState.value + layer
+            selectedIdState.value = id
+            syncDefaults(layer)
+            toolState.value = EditorTool.MOVE
+        }
+        showTextSheet = false
+        editingTextId = null
+        textDraft = ""
+        focusManager.clearFocus()
+        hapticTap()
     }
 
     fun deleteSelected() {
         val id = selectedIdState.value ?: return
-        pushUndo()
+        pushHistory()
         layersState.value = layersState.value.filterNot { it.id == id }
         selectedIdState.value = null
         draftState.value = null
@@ -279,43 +437,29 @@ fun ImageEditorScreen(
         hapticTap()
     }
 
-    fun undo() {
-        val last = undoState.value.lastOrNull() ?: return
-        undoState.value = undoState.value.dropLast(1)
-        layersState.value = last
-        selectedIdState.value = selectedIdState.value?.takeIf { sid -> last.any { it.id == sid } }
-        draftState.value = null
-        focusManager.clearFocus()
-    }
+    // ----------------------------------------------------------- gestures
 
-    fun chooseTool(next: EditorTool) {
-        focusManager.clearFocus()
-        toolState.value = next
-        draftState.value = null
-        error = null
-    }
-
-    fun pickLayer(layer: EditLayer) {
-        focusManager.clearFocus()
-        selectedIdState.value = layer.id
-        toolState.value = EditorTool.MOVE
-        draftState.value = null
-        error = null
-    }
-
-    // ------------------------------------------------------------- gestures
-
-    fun beginDrag(startPx: Offset): EditorDragSession? {
+    fun beginSingle(startScreen: Offset): CanvasDrag? {
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return null
-        val nx = (startPx.x / cs.width).coerceIn(0f, 1f)
-        val ny = (startPx.y / cs.height).coerceIn(0f, 1f)
+        val startNorm = screenToNorm(startScreen, cs, zoomState.value, panState.value)
         val currentTool = toolState.value
         if (currentTool == EditorTool.MOVE) {
-            val hit = hitTestLayer(layersState.value, nx, ny, previewSource.width, previewSource.height, typeface)
-            val target = hit ?: layersState.value.firstOrNull { it.id == selectedIdState.value } ?: return null
-            selectedIdState.value = target.id
-            return EditorDragSession(target.id, layersState.value, Offset(nx, ny))
+            val selectedLayer = layersState.value.firstOrNull { it.id == selectedIdState.value }
+            if (selectedLayer != null) {
+                val hitHandle = currentHandlesScreen().firstOrNull { (_, pos) ->
+                    (pos - startScreen).getDistance() <= handleHitPx
+                }
+                if (hitHandle != null) {
+                    return ResizeDrag(selectedLayer.id, hitHandle.first, layersState.value)
+                }
+            }
+            val hit = hitTestLayer(layersState.value, startNorm.x, startNorm.y, previewSource.width, previewSource.height, typeface)
+            if (hit != null) {
+                selectLayer(hit)
+                return MoveDrag(hit.id, layersState.value, startNorm)
+            }
+            return PanDrag(startScreen, panState.value)
         }
         val id = nextIdState.value
         nextIdState.value += 1L
@@ -323,84 +467,129 @@ fun ImageEditorScreen(
         val stroke = defaultStrokeState.value
         val layer = when (currentTool) {
             EditorTool.ARROW -> ArrowLayer(
-                id, "箭头 ${layersState.value.count { it is ArrowLayer } + 1}", color, stroke, nx, ny, nx, ny,
+                id, "箭头 ${layersState.value.count { it is ArrowLayer } + 1}", color, stroke, startNorm.x, startNorm.y, startNorm.x, startNorm.y,
             )
             EditorTool.RECT -> RectLayer(
-                id, "方框 ${layersState.value.count { it is RectLayer } + 1}", color, stroke, nx, ny, nx, ny,
+                id, "方框 ${layersState.value.count { it is RectLayer } + 1}", color, stroke, startNorm.x, startNorm.y, startNorm.x, startNorm.y,
             )
             EditorTool.BRUSH -> StrokeLayer(
-                id, "画笔 ${layersState.value.count { it is StrokeLayer } + 1}", color, stroke, listOf(Offset(nx, ny)),
+                id, "画笔 ${layersState.value.count { it is StrokeLayer } + 1}", color, stroke, listOf(startNorm),
             )
             else -> return null
         }
         draftState.value = layer
-        return EditorDragSession(null, layersState.value, Offset(nx, ny))
+        return DrawDrag(currentTool)
     }
 
-    fun continueDrag(session: EditorDragSession, norm: Offset) {
-        if (session.movingId != null) {
-            val dx = norm.x - session.start.x
-            val dy = norm.y - session.start.y
-            layersState.value = session.base.map {
-                if (it.id == session.movingId) translateLayer(it, dx, dy) else it
+    fun continueSingle(session: CanvasDrag, screen: Offset) {
+        val cs = canvasSizeState.value
+        if (cs.width <= 0 || cs.height <= 0) return
+        val norm = screenToNorm(screen, cs, zoomState.value, panState.value)
+        when (session) {
+            is MoveDrag -> {
+                val dx = norm.x - session.start.x
+                val dy = norm.y - session.start.y
+                layersState.value = session.base.map { if (it.id == session.id) translateLayer(it, dx, dy) else it }
             }
-            return
-        }
-        val current = draftState.value ?: return
-        draftState.value = when (current) {
-            is ArrowLayer -> current.copy(x2 = norm.x, y2 = norm.y)
-            is RectLayer -> current.copy(x2 = norm.x, y2 = norm.y)
-            is StrokeLayer -> {
-                val last = current.points.lastOrNull()
-                if (last == null || (last - norm).getDistance() > 0.003f) {
-                    if (current.points.size >= 400) current else current.copy(points = current.points + norm)
-                } else {
-                    current
+            is PanDrag -> {
+                panState.value = clampPan(session.basePan + (screen - session.startScreen), cs, zoomState.value)
+            }
+            is ResizeDrag -> {
+                layersState.value = session.base.map {
+                    if (it.id == session.id) resizeLayer(it, session.handle, norm, previewSource.width, previewSource.height, typeface) else it
                 }
             }
-            else -> current
+            is DrawDrag -> {
+                val current = draftState.value ?: return
+                draftState.value = when (current) {
+                    is ArrowLayer -> current.copy(x2 = norm.x, y2 = norm.y)
+                    is RectLayer -> current.copy(x2 = norm.x, y2 = norm.y)
+                    is StrokeLayer -> {
+                        val last = current.points.lastOrNull()
+                        if (last == null || (last - norm).getDistance() > 0.003f) {
+                            if (current.points.size >= 400) current else current.copy(points = current.points + norm)
+                        } else {
+                            current
+                        }
+                    }
+                    else -> current
+                }
+            }
         }
     }
 
-    fun finishDrag(session: EditorDragSession) {
-        if (session.movingId != null) {
-            if (layersState.value != session.base) pushUndo(session.base)
-            return
+    fun finishSingle(session: CanvasDrag) {
+        when (session) {
+            is MoveDrag -> {
+                if (layersState.value != session.base) {
+                    pushHistory(session.base)
+                    val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
+                    if (sel != null) syncDefaults(sel)
+                }
+            }
+            is ResizeDrag -> {
+                if (layersState.value != session.base) {
+                    pushHistory(session.base)
+                    val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
+                    if (sel != null) syncDefaults(sel)
+                }
+            }
+            is DrawDrag -> {
+                val drawn = draftState.value
+                if (drawn != null && isMeaningful(drawn)) {
+                    pushHistory()
+                    layersState.value = layersState.value + drawn
+                    selectedIdState.value = drawn.id
+                    syncDefaults(drawn)
+                    hapticTap()
+                }
+                draftState.value = null
+                toolState.value = EditorTool.MOVE
+            }
+            is PanDrag -> Unit
         }
-        val drawn = draftState.value
-        if (drawn != null && isMeaningful(drawn)) {
-            pushUndo()
-            layersState.value = layersState.value + drawn
-            selectedIdState.value = drawn.id
-            hapticTap()
-        }
-        draftState.value = null
-        toolState.value = EditorTool.MOVE
     }
 
-    fun handleTap(nx: Float, ny: Float) {
+    fun handleTapScreen(screen: Offset) {
         if (toolState.value != EditorTool.MOVE) return
-        val hit = hitTestLayer(layersState.value, nx, ny, previewSource.width, previewSource.height, typeface)
-        selectedIdState.value = hit?.id
+        val cs = canvasSizeState.value
+        if (cs.width <= 0 || cs.height <= 0) return
+        val norm = screenToNorm(screen, cs, zoomState.value, panState.value)
+        val hit = hitTestLayer(layersState.value, norm.x, norm.y, previewSource.width, previewSource.height, typeface)
+        if (hit == null) {
+            selectedIdState.value = null
+        } else {
+            selectLayer(hit)
+        }
     }
 
     val preview by produceState<Bitmap?>(previewSource, layers, draft) {
-        delay(45)
+        delay(35)
         value = withContext(Dispatchers.Default) {
             val current = layersState.value + listOfNotNull(draftState.value)
-            if (current.isEmpty()) {
-                previewSource
-            } else {
+            if (current.isEmpty()) previewSource else {
                 runCatching { renderLayers(previewSource, current, appContext) }.getOrNull() ?: previewSource
             }
         }
     }
+
+    val previewBitmap = preview ?: previewSource
+    val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
 
     val hasVisibleContent = layers.any { layer ->
         when (layer) {
             is TextLayer -> layer.text.isNotBlank()
             is StrokeLayer -> layer.points.size > 1
             else -> true
+        }
+    }
+
+    val focusedSelectedBounds = selected?.let { layerBoundsNorm(it, previewSource.width, previewSource.height, typeface) }
+
+    LaunchedEffect(showTextSheet) {
+        if (showTextSheet) {
+            delay(280)
+            runCatching { textFocus.requestFocus() }
         }
     }
 
@@ -418,317 +607,533 @@ fun ImageEditorScreen(
                 error = "渲染失败，请重试。"
             } else {
                 hapticTap()
-                onApply(rendered)
+                onApply(rendered, snapshot)
             }
         }
     }
 
-    BackHandler { onCancel() }
+    BackHandler(enabled = showTextSheet) {
+        showTextSheet = false
+        editingTextId = null
+        focusManager.clearFocus()
+    }
+    BackHandler(enabled = !showTextSheet) { onCancel() }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Paper)
-            .then(
-                if (applySystemInsets) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier,
-            )
-            .imePadding(),
+            .then(if (applySystemInsets) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier),
     ) {
-        Row(
-            Modifier.fillMaxWidth().height(50.dp).padding(start = 6.dp, end = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlyphButton(
-                glyph = PixelGlyph.ArrowLeft,
-                onClick = onCancel,
-                size = 13.dp,
-                contentDescription = "取消编辑",
-            )
-            Text(
-                text = "取消",
-                style = PoemType.action,
-                modifier = Modifier.clickable { onCancel() }.padding(vertical = 10.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            PixelLabel(cn = "自由画布", en = "CANVAS")
-        }
-        InkRule()
-
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PixelLabel(cn = "画布", en = "CANVAS")
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).padding(start = 4.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextAction(text = "取消", onClick = onCancel)
                 Spacer(Modifier.weight(1f))
-                Text("${source.width} × ${source.height} PX", style = PoemType.tinyCaption)
+                TextAction(
+                    text = "撤销",
+                    onClick = { undo() },
+                    enabled = undoState.value.isNotEmpty(),
+                )
+                Spacer(Modifier.width(10.dp))
+                TextAction(
+                    text = "重做",
+                    onClick = { redo() },
+                    enabled = redoState.value.isNotEmpty(),
+                )
+                Spacer(Modifier.width(14.dp))
+                TextAction(
+                    text = if (applying) "正在生成…" else applyLabel,
+                    onClick = { applyEdit() },
+                    underlined = true,
+                    enabled = hasVisibleContent && !applying,
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            PlateFrame(aspectRatio = source.width.toFloat() / source.height.toFloat()) {
-                Box(
+            InkRule()
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(Ink),
+            ) {
+                ComposeCanvas(
                     Modifier
                         .fillMaxSize()
                         .onSizeChanged { canvasSizeState.value = it }
                         .pointerInput(previewSource) {
                             awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val start = down.position
+                                val first = awaitFirstDown(requireUnconsumed = false)
+                                val firstPosition = first.position
                                 var dragged = false
-                                var session: EditorDragSession? = null
+                                var multi = false
+                                var session: CanvasDrag? = null
+                                var pinch: PinchStart? = null
+
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    if (!dragged && (change.position - start).getDistance() > viewConfiguration.touchSlop) {
-                                        dragged = true
-                                        session = beginDrag(start)
-                                    }
-                                    if (dragged && session != null) {
-                                        val cs = canvasSizeState.value
-                                        if (cs.width > 0 && cs.height > 0) {
-                                            val norm = Offset(
-                                                (change.position.x / cs.width).coerceIn(0f, 1f),
-                                                (change.position.y / cs.height).coerceIn(0f, 1f),
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+
+                                    if (!dragged && pressed.size >= 2) {
+                                        if (!multi) {
+                                            multi = true
+                                            val c = Offset(
+                                                pressed.sumOf { it.position.x.toDouble() }.toFloat() / pressed.size,
+                                                pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size,
                                             )
-                                            continueDrag(session, norm)
-                                            change.consume()
+                                            val d = (pressed[0].position - pressed[1].position).getDistance()
+                                            if (d > 1f) {
+                                                pinch = PinchStart(c, d, zoomState.value, panState.value)
+                                            }
                                         }
+                                        val start = pinch
+                                        if (start != null) {
+                                            val c = Offset(
+                                                pressed.sumOf { it.position.x.toDouble() }.toFloat() / pressed.size,
+                                                pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size,
+                                            )
+                                            val d = (pressed[0].position - pressed[1].position).getDistance()
+                                            if (d > 1f) {
+                                                val cs = canvasSizeState.value
+                                                if (cs.width > 0 && cs.height > 0) {
+                                                    val center = Offset(cs.width / 2f, cs.height / 2f)
+                                                    val newZoom = (start.zoom * (d / start.distance)).coerceIn(1f, 8f)
+                                                    val k = newZoom / start.zoom
+                                                    val newPan = c - center - k * (start.centroid - center - start.pan)
+                                                    zoomState.value = newZoom
+                                                    panState.value = clampPan(newPan, cs, newZoom)
+                                                }
+                                            }
+                                        }
+                                        pressed.forEach { it.consume() }
+                                        continue
+                                    }
+
+                                    if (multi) {
+                                        if (pressed.size < 2) break
+                                        continue
+                                    }
+
+                                    val change = pressed.firstOrNull { it.id == first.id } ?: pressed.first()
+                                    if (!dragged) {
+                                        if ((change.position - firstPosition).getDistance() <= viewConfiguration.touchSlop) {
+                                            continue
+                                        }
+                                        dragged = true
+                                        session = beginSingle(firstPosition)
+                                    }
+                                    if (session != null) {
+                                        continueSingle(session, change.position)
+                                        change.consume()
                                     }
                                 }
-                                val cs = canvasSizeState.value
-                                if (dragged && session != null) {
-                                    finishDrag(session)
-                                } else if (!dragged && cs.width > 0 && cs.height > 0) {
-                                    handleTap(
-                                        (start.x / cs.width).coerceIn(0f, 1f),
-                                        (start.y / cs.height).coerceIn(0f, 1f),
-                                    )
+                                if (!multi) {
+                                    if (dragged && session != null) {
+                                        finishSingle(session)
+                                    } else if (!dragged) {
+                                        handleTapScreen(firstPosition)
+                                    }
                                 }
                             }
                         },
                 ) {
-                    Image(
-                        bitmap = (preview ?: previewSource).asImageBitmap(),
-                        contentDescription = "自由编辑预览",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = when (tool) {
-                    EditorTool.MOVE -> if (layers.isEmpty()) {
-                        "从下方“+ 文字”或箭头/方框/画笔开始。"
-                    } else {
-                        "点选画布上的元素拖动；也可选图层后在画布上任意拖动。"
-                    }
-                    EditorTool.ARROW -> "在画布上拖动画箭头。"
-                    EditorTool.RECT -> "在画布上拖动画方框。"
-                    EditorTool.BRUSH -> "在画布上按住拖动画笔。"
-                },
-                style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
-            )
-
-            Spacer(Modifier.height(10.dp))
-            Rule()
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MiniChip("移动", selected = tool == EditorTool.MOVE) { chooseTool(EditorTool.MOVE) }
-                MiniChip("+ 文字") { addText() }
-                MiniChip("箭头", selected = tool == EditorTool.ARROW) { chooseTool(EditorTool.ARROW) }
-                MiniChip("方框", selected = tool == EditorTool.RECT) { chooseTool(EditorTool.RECT) }
-                MiniChip("画笔", selected = tool == EditorTool.BRUSH) { chooseTool(EditorTool.BRUSH) }
-                MiniChip("撤销", enabled = undoSize > 0) { undo() }
-                MiniChip("删除", enabled = selectedId != null) { deleteSelected() }
-            }
-
-            if (layers.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PixelLabel(cn = "图层", en = "LAYERS")
-                    Spacer(Modifier.width(2.dp))
-                    layers.asReversed().forEach { layer ->
-                        MiniChip(layer.name, selected = layer.id == selectedId) { pickLayer(layer) }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Rule()
-            Spacer(Modifier.height(12.dp))
-
-            if (selectedText != null) {
-                UnderlineField(
-                    label = "文字",
-                    value = selectedText.text,
-                    onValueChange = { next ->
-                        if (next.length <= MAX_TEXT_CHARS) {
-                            updateSelected { if (it is TextLayer) it.copy(text = next) else it }
-                        }
-                    },
-                    placeholder = "输入文字，或用下方快捷文字…",
-                    singleLine = false,
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PixelLabel(cn = "快捷", en = "QUICK")
-                    Spacer(Modifier.width(10.dp))
-                    TextAction(text = "CQ", onClick = { appendText("CQ CQ DE") }, underlined = true)
-                    Spacer(Modifier.width(12.dp))
-                    TextAction(text = "73", onClick = { appendText("73") }, underlined = true)
-                    Spacer(Modifier.width(12.dp))
-                    TextAction(text = "QSL", onClick = { appendText("QSL") }, underlined = true)
-                    Spacer(Modifier.width(12.dp))
-                    TextAction(
-                        text = "日期",
-                        onClick = { appendText(dateStamp(System.currentTimeMillis())) },
-                        underlined = true,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    PixelLabel(cn = "字号", en = "SIZE")
-                    Spacer(Modifier.weight(1f))
-                    Text("${(selectedText.size * 100f).roundToInt()}%", style = PoemType.tinyCaption)
-                }
-                PixelSlider(
-                    value = selectedText.size,
-                    range = 0.045f..0.22f,
-                    onChange = { value ->
-                        updateSelected { if (it is TextLayer) it.copy(size = value) else it }
-                        defaultTextSizeState.value = value
-                    },
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("文字底条", style = PoemType.listTitle)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "文字后加对比色底，亮图暗图上都清楚。",
-                            style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    val cs = IntSize(size.width.toInt(), size.height.toInt())
+                    if (cs.width > 0 && cs.height > 0) {
+                        val disp = imageSize(cs, zoomState.value)
+                        val origin = imageOrigin(cs, zoomState.value, panState.value)
+                        drawImage(
+                            image = previewImage,
+                            dstOffset = IntOffset(origin.x.roundToInt(), origin.y.roundToInt()),
+                            dstSize = IntSize(disp.width.roundToInt(), disp.height.roundToInt()),
+                            filterQuality = FilterQuality.Medium,
                         )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    SwissSwitch(
-                        checked = selectedText.plate,
-                        onCheckedChange = { checked ->
-                            updateSelected { if (it is TextLayer) it.copy(plate = checked) else it }
-                            defaultPlateState.value = checked
-                        },
-                    )
-                }
-            } else if (selected != null) {
-                val stroke = when (selected) {
-                    is ArrowLayer -> selected.stroke
-                    is RectLayer -> selected.stroke
-                    is StrokeLayer -> selected.stroke
-                    else -> null
-                }
-                if (stroke != null) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        PixelLabel(cn = "线宽", en = "WIDTH")
-                        Spacer(Modifier.weight(1f))
-                        Text("${(stroke * 100f).roundToInt()}%", style = PoemType.tinyCaption)
-                    }
-                    PixelSlider(
-                        value = stroke,
-                        range = 0.004f..0.03f,
-                        onChange = { value ->
-                            updateSelected {
-                                when (it) {
-                                    is ArrowLayer -> it.copy(stroke = value)
-                                    is RectLayer -> it.copy(stroke = value)
-                                    is StrokeLayer -> it.copy(stroke = value)
-                                    else -> it
-                                }
+                        if (selected != null && focusedSelectedBounds != null) {
+                            val tl = normToScreen(Offset(focusedSelectedBounds.left, focusedSelectedBounds.top), cs, zoomState.value, panState.value)
+                            val br = normToScreen(Offset(focusedSelectedBounds.right, focusedSelectedBounds.bottom), cs, zoomState.value, panState.value)
+                            drawRect(
+                                color = Signal,
+                                topLeft = tl,
+                                size = Size((br.x - tl.x).coerceAtLeast(1f), (br.y - tl.y).coerceAtLeast(1f)),
+                                style = Stroke(width = 1.5.dp.toPx()),
+                            )
+                            handlesFor(selected, focusedSelectedBounds).forEach { (_, point) ->
+                                val sp = normToScreen(point, cs, zoomState.value, panState.value)
+                                val half = 6.dp.toPx()
+                                drawRect(Paper, topLeft = Offset(sp.x - half, sp.y - half), size = Size(half * 2, half * 2))
+                                drawRect(
+                                    Signal,
+                                    topLeft = Offset(sp.x - half, sp.y - half),
+                                    size = Size(half * 2, half * 2),
+                                    style = Stroke(width = 2.dp.toPx()),
+                                )
                             }
-                            defaultStrokeState.value = value
-                        },
+                        }
+                    }
+                }
+
+                Row(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                        .background(Paper)
+                        .border(1.dp, Ink)
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextAction(
+                        text = "-",
+                        onClick = { zoomBy(1f / 1.25f) },
+                        enabled = zoomState.value > 1.001f,
+                    )
+                    Text(
+                        text = "${(zoomState.value * 100f).roundToInt()}%",
+                        style = PoemType.tinyCaption,
+                    )
+                    TextAction(
+                        text = "+",
+                        onClick = { zoomBy(1.25f) },
+                        enabled = zoomState.value < 7.99f,
+                    )
+                    TextAction(
+                        text = "适应",
+                        onClick = { resetView() },
+                        enabled = zoomState.value > 1.001f || panState.value != Offset.Zero,
                     )
                 }
-            } else if (layers.isNotEmpty()) {
-                Text(
-                    "点选画布上的元素或上方图层来编辑；也可以继续添加文字/图形。",
-                    style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
-                )
             }
 
-            Spacer(Modifier.height(8.dp))
-            Rule()
-            Spacer(Modifier.height(10.dp))
-            val activeColor = selected?.color ?: defaultColorState.value
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PixelLabel(cn = "颜色", en = "COLOR")
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                    CaptionColor.entries.forEach { option ->
-                        val active = activeColor == option
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable {
-                                defaultColorState.value = option
-                                updateSelected { setColor(it, option) }
-                            },
-                        ) {
+            Column(Modifier.fillMaxWidth().background(Paper)) {
+                InkRule()
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MiniChip("移动", selected = tool == EditorTool.MOVE) { chooseTool(EditorTool.MOVE) }
+                    MiniChip("文字") { openAddText() }
+                    MiniChip("箭头", selected = tool == EditorTool.ARROW) { chooseTool(EditorTool.ARROW) }
+                    MiniChip("方框", selected = tool == EditorTool.RECT) { chooseTool(EditorTool.RECT) }
+                    MiniChip("画笔", selected = tool == EditorTool.BRUSH) { chooseTool(EditorTool.BRUSH) }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CaptionColor.entries.forEach { option ->
+                            val active = (selected?.color ?: defaultColorState.value) == option
                             Box(
                                 Modifier
                                     .size(24.dp)
                                     .background(swatch(option))
-                                    .border(
-                                        width = if (active) 2.dp else 1.dp,
-                                        color = if (active) Ink else Rule,
-                                    ),
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = colorLabel(option),
-                                style = PoemType.tinyCaption.copy(color = if (active) Ink else Muted),
+                                    .border(if (active) 2.dp else 1.dp, if (active) Ink else Rule)
+                                    .clickable {
+                                        defaultColorState.value = option
+                                        val id = selectedIdState.value
+                                        if (id != null) {
+                                            val current = layersState.value.firstOrNull { it.id == id }
+                                            if (current != null && current.color != option) {
+                                                pushHistory()
+                                                layersState.value = layersState.value.map {
+                                                    if (it.id == id) setColor(it, option) else it
+                                                }
+                                            }
+                                        }
+                                    },
                             )
                         }
                     }
+                    if (selectedText != null) {
+                        TextAction(
+                            text = "改字",
+                            onClick = { openEditText(selectedText) },
+                            underlined = true,
+                        )
+                    }
+                    if (selected != null) {
+                        TextAction(
+                            text = "删除",
+                            onClick = { deleteSelected() },
+                            color = Signal,
+                            underlined = true,
+                        )
+                    }
                 }
+                if (selectedText != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PixelLabel(cn = "字号", en = "SIZE")
+                        Spacer(Modifier.width(8.dp))
+                        Text("${(selectedText.size * 100f).roundToInt()}%", style = PoemType.tinyCaption)
+                        Spacer(Modifier.weight(1f))
+                        TextAction(
+                            text = if (selectedText.plate) "底条 开" else "底条 关",
+                            onClick = {
+                                val next = !selectedText.plate
+                                pushHistory()
+                                layersState.value = layersState.value.map {
+                                    if (it.id == selectedText.id && it is TextLayer) it.copy(plate = next) else it
+                                }
+                                defaultPlateState.value = next
+                            },
+                            underlined = true,
+                        )
+                    }
+                    PixelSlider(
+                        value = selectedText.size,
+                        range = 0.03f..0.30f,
+                        onStart = { pushHistory() },
+                        onChange = { value ->
+                            layersState.value = layersState.value.map {
+                                if (it.id == selectedText.id && it is TextLayer) it.copy(size = value) else it
+                            }
+                            defaultTextSizeState.value = value
+                        },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                } else if (selected != null) {
+                    val stroke = when (selected) {
+                        is ArrowLayer -> selected.stroke
+                        is RectLayer -> selected.stroke
+                        is StrokeLayer -> selected.stroke
+                        else -> null
+                    }
+                    if (stroke != null) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PixelLabel(cn = "线宽", en = "WIDTH")
+                            Spacer(Modifier.width(8.dp))
+                            Text("${(stroke * 100f).roundToInt()}%", style = PoemType.tinyCaption)
+                        }
+                        PixelSlider(
+                            value = stroke,
+                            range = 0.004f..0.03f,
+                            onStart = { pushHistory() },
+                            onChange = { value ->
+                                layersState.value = layersState.value.map {
+                                    when {
+                                        it.id != selected.id -> it
+                                        it is ArrowLayer -> it.copy(stroke = value)
+                                        it is RectLayer -> it.copy(stroke = value)
+                                        it is StrokeLayer -> it.copy(stroke = value)
+                                        else -> it
+                                    }
+                                }
+                                defaultStrokeState.value = value
+                            },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (layers.isEmpty()) {
+                            "点“文字”添加文字，或用箭头 / 方框 / 画笔在图上画；双指缩放底图。"
+                        } else {
+                            "点选对象显示控制框；拖动角柄缩放，拖动空白平移底图。"
+                        },
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+                if (error != null) {
+                    NoticeStrip(
+                        message = error!!,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
             }
-
-            if (error != null) {
-                Spacer(Modifier.height(10.dp))
-                NoticeStrip(message = error!!)
-            }
-            Spacer(Modifier.height(12.dp))
         }
 
-        InkRule()
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp)) {
-            PrimaryAction(
-                text = if (applying) "正在生成…" else applyLabel,
-                caption = "APPLY",
-                active = false,
-                enabled = hasVisibleContent && !applying,
-                onClick = { applyEdit() },
-            )
-            if (!hasVisibleContent) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "先添加并输入文字，或添加箭头/方框/画笔。",
-                    style = PoemType.meta.copy(fontSize = 11.sp),
-                )
+        if (showTextSheet) {
+            PoemBottomSheet(
+                title = if (editingTextId != null) "编辑文字" else "添加文字",
+                cnLabel = "文字",
+                enLabel = "TEXT",
+                onDismiss = {
+                    showTextSheet = false
+                    editingTextId = null
+                    focusManager.clearFocus()
+                },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    Text("最多 90 字，支持多行。", style = PoemType.meta.copy(fontSize = 11.sp))
+                    Spacer(Modifier.height(6.dp))
+                    UnderlineField(
+                        label = "内容",
+                        value = textDraft,
+                        onValueChange = { if (it.length <= 90) textDraft = it },
+                        placeholder = "输入文字，或用快捷文字…",
+                        singleLine = false,
+                        focusRequester = textFocus,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextAction(text = "CQ", onClick = { appendTextDraft("CQ CQ DE") }, underlined = true)
+                        Spacer(Modifier.width(14.dp))
+                        TextAction(text = "73", onClick = { appendTextDraft("73") }, underlined = true)
+                        Spacer(Modifier.width(14.dp))
+                        TextAction(text = "QSL", onClick = { appendTextDraft("QSL") }, underlined = true)
+                        Spacer(Modifier.width(14.dp))
+                        TextAction(
+                            text = "日期",
+                            onClick = { appendTextDraft(dateStamp(System.currentTimeMillis())) },
+                            underlined = true,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryAction(
+                        text = "确定",
+                        caption = "DONE",
+                        active = false,
+                        enabled = textDraft.isNotBlank(),
+                        onClick = { confirmText() },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
             }
+        }
+    }
+}
+
+private sealed interface EditHandle {
+    data class Corner(val index: Int) : EditHandle
+    data object ArrowStart : EditHandle
+    data object ArrowEnd : EditHandle
+}
+
+private data class NormalBounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+private data class PinchStart(val centroid: Offset, val distance: Float, val zoom: Float, val pan: Offset)
+
+private sealed interface CanvasDrag
+private data class MoveDrag(val id: Long, val base: List<EditLayer>, val start: Offset) : CanvasDrag
+private data class PanDrag(val startScreen: Offset, val basePan: Offset) : CanvasDrag
+private data class ResizeDrag(val id: Long, val handle: EditHandle, val base: List<EditLayer>) : CanvasDrag
+private data class DrawDrag(val tool: EditorTool) : CanvasDrag
+
+private fun layerBoundsNorm(layer: EditLayer, w: Int, h: Int, typeface: Typeface): NormalBounds? {
+    if (w <= 0 || h <= 0) return null
+    val fw = w.toFloat()
+    val fh = h.toFloat()
+    return when (layer) {
+        is TextLayer -> layoutText(layer, fw, fh, typeface)?.let {
+            NormalBounds(it.x / fw, it.y / fh, (it.x + it.blockW) / fw, (it.y + it.blockH) / fh)
+        }
+        is ArrowLayer -> NormalBounds(
+            minOf(layer.x1, layer.x2), minOf(layer.y1, layer.y2),
+            maxOf(layer.x1, layer.x2), maxOf(layer.y1, layer.y2),
+        )
+        is RectLayer -> NormalBounds(
+            minOf(layer.x1, layer.x2), minOf(layer.y1, layer.y2),
+            maxOf(layer.x1, layer.x2), maxOf(layer.y1, layer.y2),
+        )
+        is StrokeLayer -> if (layer.points.isEmpty()) null else NormalBounds(
+            layer.points.minOf { it.x }, layer.points.minOf { it.y },
+            layer.points.maxOf { it.x }, layer.points.maxOf { it.y },
+        )
+    }
+}
+
+private fun handlesFor(layer: EditLayer, bounds: NormalBounds): List<Pair<EditHandle, Offset>> = when (layer) {
+    is ArrowLayer -> listOf(
+        EditHandle.ArrowStart to Offset(layer.x1, layer.y1),
+        EditHandle.ArrowEnd to Offset(layer.x2, layer.y2),
+    )
+    else -> listOf(
+        EditHandle.Corner(0) to Offset(bounds.left, bounds.top),
+        EditHandle.Corner(1) to Offset(bounds.right, bounds.top),
+        EditHandle.Corner(2) to Offset(bounds.left, bounds.bottom),
+        EditHandle.Corner(3) to Offset(bounds.right, bounds.bottom),
+    )
+}
+
+private fun resizeLayer(
+    base: EditLayer,
+    handle: EditHandle,
+    target: Offset,
+    w: Int,
+    h: Int,
+    typeface: Typeface,
+): EditLayer {
+    val tx = target.x.coerceIn(0f, 1f)
+    val ty = target.y.coerceIn(0f, 1f)
+    return when (base) {
+        is TextLayer -> {
+            if (handle !is EditHandle.Corner) return base
+            val bounds = layerBoundsNorm(base, w, h, typeface) ?: return base
+            val center = Offset(base.x * w, base.y * h)
+            val corner = when (handle.index) {
+                0 -> Offset(bounds.left * w, bounds.top * h)
+                1 -> Offset(bounds.right * w, bounds.top * h)
+                2 -> Offset(bounds.left * w, bounds.bottom * h)
+                else -> Offset(bounds.right * w, bounds.bottom * h)
+            }
+            val oldDistance = (corner - center).getDistance()
+            if (oldDistance <= 1f) return base
+            val newDistance = (Offset(tx * w, ty * h) - center).getDistance()
+            base.copy(size = (base.size * (newDistance / oldDistance)).coerceIn(0.03f, 0.30f))
+        }
+        is ArrowLayer -> when (handle) {
+            EditHandle.ArrowStart -> base.copy(x1 = tx, y1 = ty)
+            EditHandle.ArrowEnd -> base.copy(x2 = tx, y2 = ty)
+            else -> base
+        }
+        is RectLayer -> {
+            if (handle !is EditHandle.Corner) return base
+            val left = minOf(base.x1, base.x2)
+            val right = maxOf(base.x1, base.x2)
+            val top = minOf(base.y1, base.y2)
+            val bottom = maxOf(base.y1, base.y2)
+            val newLeft = if (handle.index == 0 || handle.index == 2) tx else left
+            val newRight = if (handle.index == 1 || handle.index == 3) tx else right
+            val newTop = if (handle.index == 0 || handle.index == 1) ty else top
+            val newBottom = if (handle.index == 2 || handle.index == 3) ty else bottom
+            base.copy(
+                x1 = minOf(newLeft, newRight),
+                y1 = minOf(newTop, newBottom),
+                x2 = maxOf(newLeft, newRight),
+                y2 = maxOf(newTop, newBottom),
+            )
+        }
+        is StrokeLayer -> {
+            if (handle !is EditHandle.Corner || base.points.isEmpty()) return base
+            val left = base.points.minOf { it.x }
+            val right = base.points.maxOf { it.x }
+            val top = base.points.minOf { it.y }
+            val bottom = base.points.maxOf { it.y }
+            val newLeft = if (handle.index == 0 || handle.index == 2) tx else left
+            val newRight = if (handle.index == 1 || handle.index == 3) tx else right
+            val newTop = if (handle.index == 0 || handle.index == 1) ty else top
+            val newBottom = if (handle.index == 2 || handle.index == 3) ty else bottom
+            val newWidth = (newRight - newLeft).coerceAtLeast(0.004f)
+            val newHeight = (newBottom - newTop).coerceAtLeast(0.004f)
+            val sx = newWidth / (right - left).coerceAtLeast(0.001f)
+            val sy = newHeight / (bottom - top).coerceAtLeast(0.001f)
+            base.copy(
+                points = base.points.map {
+                    Offset(
+                        (newLeft + (it.x - left) * sx).coerceIn(0f, 1f),
+                        (newTop + (it.y - top) * sy).coerceIn(0f, 1f),
+                    )
+                },
+            )
         }
     }
 }
@@ -769,6 +1174,7 @@ private fun PixelSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    onStart: (() -> Unit)? = null,
 ) {
     val currentOnChange by rememberUpdatedState(onChange)
     val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
@@ -779,6 +1185,7 @@ private fun PixelSlider(
             .pointerInput(range) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    onStart?.invoke()
                     val width = size.width.toFloat()
                     fun setFromX(x: Float) {
                         if (width > 0f) {

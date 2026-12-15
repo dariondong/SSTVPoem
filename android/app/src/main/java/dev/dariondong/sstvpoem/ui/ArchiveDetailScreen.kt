@@ -186,7 +186,7 @@ fun ArchiveDetailScreen(
             source = editing,
             applyLabel = "存为新档案",
             onCancel = { editorSource = null },
-            onApply = { edited ->
+            onApply = { edited, _ ->
                 editorSource = null
                 coroutineScope.launch {
                     val newItem = withContext(Dispatchers.IO) {
@@ -435,7 +435,7 @@ fun ArchiveDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextAction(
-                    text = "加文字",
+                    text = "编辑图像",
                     onClick = { openEditor() },
                     enabled = bitmap != null,
                 )
