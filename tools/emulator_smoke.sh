@@ -285,6 +285,13 @@ else
   echo "preset entry not found"
 fi
 
+# The presets block pushes TX/WAV controls below the fold.
+adb shell input swipe 540 1850 540 850 300
+sleep 1
+adb shell input swipe 540 1850 540 850 300
+sleep 1
+shot 08f-encode-controls.png
+
 # TX: start playback, capture progress, stop, then try the WAV save/share paths.
 if tap_by_text "播放编码音频"; then
   sleep 3
