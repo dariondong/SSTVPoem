@@ -40,9 +40,13 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Fast decode](docs/screenshots/fast-decode.png) |
 
-| 标准画布 · 编辑 | 设置 | 关于 · 应用内更新 |
+| 标准画布 · 选中控制框 | 底图缩放 125% | 编码编辑记录 |
 |---|---|---|
-| ![Caption editor](docs/screenshots/editor.png) | ![Settings](docs/screenshots/settings.png) | ![About and update](docs/screenshots/about.png) |
+| ![Canvas selection](docs/screenshots/editor.png) | ![Canvas zoom](docs/screenshots/editor-zoom.png) | ![Edit records](docs/screenshots/edit-records.png) |
+
+| 设置 | 关于 · 应用内更新 |
+|---|---|
+| ![Settings](docs/screenshots/settings.png) | ![About and update](docs/screenshots/about.png) |
 
 | 编码预设 | 保存 WAV 到下载目录 | 冷启动后仍记住 |
 |---|---|---|
@@ -257,10 +261,10 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 自由画布（文字输入/拖动、箭头、方框、画笔）→ 档案·录音（快速解码 + 2× 回放）→ 编码（预设保存/载入、播放/停止、保存 WAV 到下载目录、分享 WAV）→ 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.4.0 / v0.5.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；自由画布中 `加文字` → `+ 文字` → 输入 `73` → 把文字拖到左下方 → 画箭头、方框、画笔，图层条显示 `文字 1 / 箭头 1 / 方框 1 / 画笔 1` → `存为新档案`，新条目来源显示“图像编辑”，原图保留；自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。v0.5.0 候选包的新增验证见下。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 标准画布（文字弹层、控制框/拖动手柄、底图缩放、箭头、画笔、撤销/重做）→ 档案·录音（快速解码 + 2× 回放）→ 编码（编辑图像、编辑记录、预设保存/载入、播放/停止、保存 WAV 到下载目录、分享 WAV）→ 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.6.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；标准画布中 `编辑图像` → `文字` → 输入 `73` → `确定`，文字层被选中并显示红色控制框 + 白色角柄；拖角柄把字号从 9% 放大到 17%，拖对象移动，`+` 把底图缩放到 125%，`适应` 复位；画箭头、画笔，`撤销`/`重做` 正常；`存为新档案` 生成“图像编辑”条目，原图保留。编码页 `编辑图像` → 添加 `CQ` → `用于编码`，再次 `编辑图像` 仍显示 `CQ` 图层；`编辑记录` 出现 `编辑 1` 并可 `打开`；`am force-stop` 冷启动后再进编码页，`编辑 1` 仍在并可打开。自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
 - 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:11 · 1.0 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
-- 编码预设与 WAV 保存（v0.5.0 候选包）：在编码页保存两套预设（留边、裁切各一套），保存后预设条出现 `预设 1 / 预设 2`；切到裁切后点 `预设 1` 能恢复留边。`am force-stop` 后冷启动再进编码页，预设仍在、`Robot 36` 与 `留边` 保持上次选择，打开 `管理预设` 能看到两套配置。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVPoem/SSTVPoem_Robot-36_<时间>.wav`，`adb shell ls -l /sdcard/Download/SSTVPoem` 显示该 WAV（约 3.6 MB）；`分享 WAV` 仍调起系统分享面板；TX 播放/停止正常。
-- 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0、v0.4.0 与 v0.5.0 的更新通道复用同一实现。
+- 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVPoem/...`，`adb shell ls -l /sdcard/Download/SSTVPoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
+- 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0 至 v0.6.0 的更新通道复用同一实现。
 - 验证边界：系统文件选择器（DocumentsUI）导入本机 WAV 的路径没有在模拟器里自动点击；它复用的快速解码管线已用录音验证，导入复制与 PCM WAV 校验由构建覆盖，建议真机手动试一次。相册选图、设备选择、备注编辑、保存到相册等细节路径同样由代码/构建覆盖。模拟器没有真实射频信号，逐模式 VIS 接收由 Rust 端到端测试覆盖。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 

@@ -110,7 +110,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings start with a `本地音频` row (`选择 WAV`, full-speed decode, no sound), then a concise note, then hairline rows (timestamp, duration, size, source) with `快速解码`, `回放 2×` and red `删除`; empty state with a `去守听` link.
 - Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail. Bottom end marker `到底 / END OF ARCHIVE` (and `END OF RECORDINGS`).
 - Empty state: large blank plate with crop marks, copy, and a text link `去接收`.
-- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `加文字`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `编辑图像` opens the standard canvas editor and saves the result as a new archive item (`图像编辑` source), keeping the original; Root then shows the new item.
+- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `编辑图像`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `编辑图像` opens the standard canvas editor and saves the result as a new archive item (`图像编辑` source), keeping the original; Root then shows the new item.
 
 ### 04 设置 / Settings
 - Title block `04 / SETTINGS`, `设置`.
