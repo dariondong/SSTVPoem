@@ -157,6 +157,7 @@ fun ArchiveDetailScreen(
     val sourceText = when (item.source) {
         "RX" -> "守听接收"
         "DEMO" -> "演示信号"
+        "REPLAY" -> "录音回放"
         else -> item.source
     }
     val galleryNotice = notice

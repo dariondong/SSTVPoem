@@ -346,9 +346,10 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
 
-            if (state.phase == UpdatePhase.ERROR && state.error != null) {
+            val updateError = state.error
+            if (state.phase == UpdatePhase.ERROR && updateError != null) {
                 Spacer(Modifier.height(10.dp))
-                NoticeStrip(message = state.error)
+                NoticeStrip(message = updateError)
             }
 
             Spacer(Modifier.height(12.dp))

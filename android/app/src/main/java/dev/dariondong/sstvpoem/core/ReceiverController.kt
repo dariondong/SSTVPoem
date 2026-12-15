@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
 import java.io.InputStream
 
 /**
@@ -171,6 +173,7 @@ object ReceiverController {
             _state.value = ReceiverState(
                 listening = true,
                 demo = true,
+                replay = false,
                 phase = RxPhase.IDLE,
                 auto = true,
                 modeId = 0,
@@ -196,6 +199,52 @@ object ReceiverController {
         wantsCapture = false
         invalidateRequests()
         stopCurrentSession(clearError = true, stopService = false, onlyIfDemo = true)
+    }
+
+    /**
+     * Replays a saved receive recording through the same receiver pipeline at
+     * 2× real time so it can be decoded again. Stops RX/TX/demo/replay first and
+     * always starts in Auto (VIS) mode. Replay itself is not recorded again.
+     */
+    fun startReplay(context: Context, recording: File) {
+        val app = context.applicationContext
+        appContext = app
+
+        TransmitController.stop()
+        TransmitController.awaitIdle(2500)
+        stopCurrentSession(clearError = true, stopService = true)
+
+        if (!recording.isFile) {
+            setError("录音文件不存在或已被删除。")
+            return
+        }
+        nextRequest()
+        wantsCapture = true
+        val session = RxSession(demo = true, initialModeId = 0, appContext = app)
+        session.replay = true
+        session.playbackFile = recording
+        synchronized(lifecycleLock) {
+            current = session
+            _frame.value = null
+            _state.value = ReceiverState(
+                listening = true,
+                demo = true,
+                replay = true,
+                phase = RxPhase.IDLE,
+                auto = true,
+                modeId = 0,
+                modeName = null,
+                error = null,
+            )
+        }
+        val thread = Thread({ captureLoopDemo(session) }, "sstv-replay-capture")
+        thread.isDaemon = true
+        session.captureThread = thread
+        try {
+            thread.start()
+        } catch (t: Throwable) {
+            failSession(session, "无法启动回放线程。")
+        }
     }
 
     /**
@@ -277,7 +326,7 @@ object ReceiverController {
             stopForegroundService()
             synchronized(lifecycleLock) {
                 if (current == null) {
-                    _state.update { it.copy(listening = false, demo = false) }
+                    _state.update { it.copy(listening = false, demo = false, replay = false) }
                 }
             }
             return
@@ -353,12 +402,12 @@ object ReceiverController {
             synchronized(lifecycleLock) {
                 if (current === old) {
                     current = null
-                    _state.update { it.copy(listening = false, demo = false, error = null) }
+                    _state.update { it.copy(listening = false, demo = false, replay = false, error = null) }
                 }
             }
         } else {
             synchronized(lifecycleLock) {
-                _state.update { it.copy(listening = false, demo = false, error = null) }
+                _state.update { it.copy(listening = false, demo = false, replay = false, error = null) }
             }
         }
         stopForegroundService()
@@ -474,6 +523,7 @@ object ReceiverController {
             if (destroyedImmediately) return
 
             startPoller(session)
+            maybeStartRecorder(session, "rx", opened.sampleRate)
 
             val chunk = maxOf(256, opened.sampleRate / 50) // 20 ms
             val buffer = ShortArray(chunk)
@@ -490,6 +540,7 @@ object ReceiverController {
                     return
                 }
                 if (n == 0) continue
+                session.recorder?.write(buffer, n)
                 var feedFailure: String? = null
                 synchronized(session.nativeLock) {
                     val h = session.handle
@@ -594,13 +645,19 @@ object ReceiverController {
         var input: InputStream? = null
         try {
             if (!TransmitController.awaitIdle(3000)) {
-                if (session.running) failSession(session, "音频输出仍在播放，无法开始演示。")
+                if (session.running) {
+                    failSession(session, if (session.replay) "音频输出仍在播放，无法开始回放。" else "音频输出仍在播放，无法开始演示。")
+                }
                 return
             }
             if (!session.running) return
 
-            val buffered = BufferedInputStream(session.appContext.assets.open(DEMO_ASSET), 1 shl 16)
-            input = buffered
+            val playback = session.playbackFile
+            input = BufferedInputStream(
+                if (playback != null) FileInputStream(playback) else session.appContext.assets.open(DEMO_ASSET),
+                1 shl 16,
+            )
+            val buffered = input
             val data = DataInputStream(buffered)
             val header = WavIo.readHeader(data)
             val sampleRate = header.sampleRate
@@ -636,6 +693,7 @@ object ReceiverController {
             if (destroyedImmediately) return
 
             startPoller(session)
+            if (!session.replay) maybeStartRecorder(session, "dm", sampleRate)
 
             val samplesPerChunk = maxOf(64, sampleRate / 50) // 20 ms of audio
             val frameBytes = channels * 2
@@ -678,6 +736,7 @@ object ReceiverController {
                         out[i] = ((l + r) / 2).toShort()
                     }
                 }
+                if (session.recorder != null) session.recorder?.write(out, frames)
                 var feedFailure: String? = null
                 synchronized(session.nativeLock) {
                     val h = session.handle
@@ -757,13 +816,30 @@ object ReceiverController {
             // Stopped from another thread.
         } catch (t: Throwable) {
             if (session.running) {
-                failSession(session, "演示信号播放失败。")
+                failSession(session, if (session.replay) "回放失败，请重试。" else "演示信号播放失败。")
             }
         } finally {
             runCatching { input?.close() }
+            closeRecorder(session)
             if (session.running && !session.failed) {
-                failSession(session, "演示信号已结束。")
+                failSession(session, if (session.replay) "回放已结束。" else "演示信号已结束。")
             }
+        }
+    }
+
+    /** Starts automatic recording when enabled; replay sessions are never recorded again. */
+    private fun maybeStartRecorder(session: RxSession, prefix: String, sampleRate: Int) {
+        if (session.replay) return
+        if (!SettingsStore.settings.value.autoRecord) return
+        session.recorder = RecordingStore.newRecorder(session.appContext, prefix, sampleRate)
+    }
+
+    /** Finalise the recording; it is kept only when at least one image was seen. */
+    private fun closeRecorder(session: RxSession) {
+        val recorder = session.recorder
+        session.recorder = null
+        if (recorder != null) {
+            runCatching { recorder.close(keep = session.sawImage) }
         }
     }
 
@@ -787,8 +863,10 @@ object ReceiverController {
             if (current === session) {
                 current = null
                 wantsCapture = false
-                // A finished demo keeps its final phase/frame and reports no error.
-                _state.update { it.copy(listening = false, demo = false, error = null) }
+                // A finished demo/replay keeps its final phase/frame and reports
+                // no error. `demo`/`replay` stay so a manual save can label the
+                // source correctly; starting any new capture replaces this state.
+                _state.update { it.copy(listening = false, error = null) }
             }
         }
     }
@@ -796,7 +874,14 @@ object ReceiverController {
     // ---------------------------------------------------------------- poller
 
     private fun startPoller(session: RxSession) {
-        val thread = Thread({ pollLoop(session) }, if (session.demo) "sstv-demo-poller" else "sstv-rx-poller")
+        val thread = Thread(
+            { pollLoop(session) },
+            when {
+                session.replay -> "sstv-replay-poller"
+                session.demo -> "sstv-demo-poller"
+                else -> "sstv-rx-poller"
+            },
+        )
         thread.isDaemon = true
         session.pollThread = thread
         try {
@@ -856,6 +941,9 @@ object ReceiverController {
             "incomplete" -> RxPhase.INCOMPLETE
             else -> RxPhase.IDLE
         }
+        if (phase != RxPhase.IDLE || status.imageSeq > 0L) {
+            session.sawImage = true
+        }
 
         synchronized(lifecycleLock) {
             if (current !== session || !session.running) return
@@ -863,6 +951,7 @@ object ReceiverController {
                 it.copy(
                     listening = true,
                     demo = session.demo,
+                    replay = session.replay,
                     phase = phase,
                     auto = status.auto,
                     modeId = resolvedModeId,
@@ -930,7 +1019,7 @@ object ReceiverController {
                     complete = status.lastComplete,
                     durationMs = status.elapsedMs,
                     snrDb = status.snrDb,
-                    source = if (session.demo) "DEMO" else "RX",
+                    source = if (session.replay) "REPLAY" else if (session.demo) "DEMO" else "RX",
                 )
             }
             session.lastCompletedSeq = status.completedSeq
@@ -1018,6 +1107,10 @@ object ReceiverController {
     ) {
         @Volatile
         var modeId: Int = initialModeId
+        @Volatile var replay: Boolean = false
+        @Volatile var playbackFile: File? = null
+        @Volatile var sawImage: Boolean = false
+        @Volatile var recorder: SessionRecorder? = null
         val nativeLock = Any()
         val teardownLock = Any()
         @Volatile var running: Boolean = true
@@ -1084,6 +1177,7 @@ object ReceiverController {
                     it.copy(
                         listening = false,
                         demo = false,
+                        replay = false,
                         phase = RxPhase.IDLE,
                         error = message,
                     )
@@ -1106,6 +1200,7 @@ object ReceiverController {
                     it.copy(
                         listening = false,
                         demo = false,
+                        replay = false,
                         error = if (clearError) null else it.error,
                     )
                 }
@@ -1122,6 +1217,7 @@ object ReceiverController {
                     it.copy(
                         listening = false,
                         demo = false,
+                        replay = false,
                         error = if (clearError) null else it.error,
                     )
                 }

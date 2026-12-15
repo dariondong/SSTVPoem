@@ -186,7 +186,11 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     complete = snapshotState.lastComplete,
                     durationMs = snapshotState.elapsedMs,
                     snrDb = snapshotState.snrDb,
-                    source = if (snapshotState.demo) "DEMO" else "RX",
+                    source = when {
+                        snapshotState.replay -> "REPLAY"
+                        snapshotState.demo -> "DEMO"
+                        else -> "RX"
+                    },
                 )
             }
             savingManual = false
@@ -227,11 +231,13 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     }
     val listening = state.listening
     val primaryText = when {
+        listening && state.replay -> "停止回放"
         listening && state.demo -> "停止演示"
         listening -> "停止守听"
         else -> "开始守听"
     }
     val primaryCaption = when {
+        listening && state.replay -> "STOP REPLAY"
         listening && state.demo -> "STOP DEMO"
         listening -> "STOP"
         else -> "START LISTENING"
@@ -248,12 +254,30 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    val imageReady = frame != null && (state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
+    val autoSaved = settings.autoSave
+    val savedManually = manualSavedSeq == state.completedSeq
+    val saved = autoSaved || savedManually
+    val saveStatus = when {
+        savingManual -> "正在保存…"
+        manualSaveNote == "保存失败。" -> "保存失败"
+        savedManually -> "已保存"
+        autoSaved -> "已自动保存"
+        state.phase == RxPhase.INCOMPLETE -> "已收到 · 未完成"
+        else -> "已收到"
+    }
+    val saveSource = when {
+        state.replay -> "录音回放"
+        state.demo -> "演示信号"
+        else -> "守听接收"
+    }
+
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = if (imageReady) 96.dp else 24.dp),
         ) {
             PageHeader(
                 index = "01",
@@ -275,6 +299,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = when {
+                                listening && state.replay -> "回放中"
                                 listening && state.demo -> "演示中"
                                 listening -> "守听中"
                                 else -> "待机"
@@ -284,7 +309,13 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                         )
                     }
                     Spacer(Modifier.height(5.dp))
-                    PixelLabel(en = "AUDIO IN")
+                    PixelLabel(
+                        en = when {
+                            listening && state.replay -> "AUDIO FILE"
+                            listening && state.demo -> "DEMO FILE"
+                            else -> "AUDIO IN"
+                        },
+                    )
                 },
             )
 
@@ -397,7 +428,11 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                         Text("音频只在本机处理", style = PoemType.meta.copy(fontSize = 11.sp))
                     } else {
                         Text(
-                            if (state.demo) "演示信号 · 2× 速度" else "音频只在本机处理",
+                            when {
+                                state.replay -> "录音回放 · 2× 速度"
+                                state.demo -> "演示信号 · 2× 速度"
+                                else -> "音频只在本机处理"
+                            },
                             style = PoemType.meta.copy(fontSize = 11.sp),
                         )
                         Spacer(Modifier.weight(1f))
@@ -405,37 +440,26 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     }
                 }
 
-                val canManualSave = !settings.autoSave && frame != null &&
-                    (state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
-                if (canManualSave) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (manualSavedSeq == state.completedSeq) {
-                            Text(
-                                manualSaveNote ?: "已存入档案",
-                                style = PoemType.action.copy(color = Ink),
-                            )
-                        } else {
-                            TextAction(
-                                text = if (savingManual) "正在保存…" else "保存这张",
-                                onClick = { saveCurrent() },
-                                underlined = true,
-                                enabled = !savingManual,
-                            )
-                        }
-                        if (manualSaveNote != null && manualSavedSeq != state.completedSeq) {
-                            Spacer(Modifier.width(12.dp))
-                            Text(manualSaveNote!!, style = PoemType.meta.copy(color = Signal))
-                        }
-                    }
-                }
-
                 Spacer(Modifier.height(18.dp))
                 Epigraph()
                 Spacer(Modifier.height(8.dp))
             }
+        }
+
+        if (imageReady) {
+            ImageSaveBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                status = saveStatus,
+                detail = "${state.modeName ?: ModeCatalog.name(state.modeId)} · $saveSource",
+                actionLabel = when {
+                    savingManual -> "保存中…"
+                    saved -> "再存一份"
+                    else -> "保存图像"
+                },
+                primary = !saved,
+                enabled = !savingManual,
+                onSave = { saveCurrent() },
+            )
         }
 
         if (showModeSheet) {
@@ -450,6 +474,68 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 },
                 onDismiss = { showModeSheet = false },
             )
+        }
+    }
+}
+
+/**
+ * Sticky save strip at the bottom of the receive page. It is always present
+ * after an image (even a partial one) finishes: with auto-save off it is the
+ * manual "保存图像" action; once saved (automatically or manually) it becomes
+ * "再存一份" so a second copy is still possible. It sits above the tab bar and
+ * never covers the image.
+ */
+@Composable
+private fun ImageSaveBar(
+    status: String,
+    detail: String,
+    actionLabel: String,
+    primary: Boolean,
+    enabled: Boolean,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().background(Paper)) {
+        InkRule()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = status,
+                    style = PoemType.action.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = detail,
+                    style = PoemType.meta.copy(fontSize = 11.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .background(if (primary) Ink else Paper)
+                    .then(if (primary) Modifier else Modifier.border(1.dp, Ink))
+                    .clickable(enabled = enabled, onClick = onSave)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = PoemType.button.copy(
+                        color = if (primary) Paper else Ink,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    ),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

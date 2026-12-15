@@ -33,6 +33,7 @@ import dev.dariondong.sstvpoem.BuildConfig
 import dev.dariondong.sstvpoem.core.ArchiveStore
 import dev.dariondong.sstvpoem.core.AudioDevices
 import dev.dariondong.sstvpoem.core.AudioDeviceOption
+import dev.dariondong.sstvpoem.core.RecordingStore
 import dev.dariondong.sstvpoem.core.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +52,7 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val items by ArchiveStore.items.collectAsStateWithLifecycle()
     val storageBytes by ArchiveStore.storageBytes.collectAsStateWithLifecycle()
+    val recordings by RecordingStore.items.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -61,6 +63,7 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
     var showInputSheet by remember { mutableStateOf(false) }
     var showOutputSheet by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showClearRecordings by remember { mutableStateOf(false) }
 
     fun hapticTap() {
         if (settings.haptics) {
@@ -178,6 +181,12 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
                     checked = settings.autoSave,
                     onCheckedChange = { SettingsStore.setAutoSave(context, it) },
                 )
+                SwitchRow(
+                    label = "接收时自动录音",
+                    description = "守听/演示时保存 WAV，可在 档案→录音 回放重解码。下次会话生效。",
+                    checked = settings.autoRecord,
+                    onCheckedChange = { SettingsStore.setAutoRecord(context, it) },
+                )
 
                 SettingsSection("04", "档案", "ARCHIVE")
                 Row(
@@ -205,6 +214,34 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
                         PixelGlyph.Close,
                         size = 10.dp,
                         tint = if (items.isNotEmpty()) Signal else Faint,
+                    )
+                }
+                Rule()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = recordings.isNotEmpty(), onClick = { showClearRecordings = true })
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "清空录音",
+                            style = PoemType.listTitle.copy(
+                                color = if (recordings.isNotEmpty()) Signal else Faint,
+                            ),
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "${recordings.size} 段 · ${formatBytes(recordings.sumOf { it.sizeBytes })}。删除后无法恢复。",
+                            style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    PixelGlyph(
+                        PixelGlyph.Close,
+                        size = 10.dp,
+                        tint = if (recordings.isNotEmpty()) Signal else Faint,
                     )
                 }
                 Rule()
@@ -262,6 +299,19 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
                     hapticTap()
                 },
                 onDismiss = { showClearDialog = false },
+            )
+        }
+        if (showClearRecordings) {
+            PoemConfirmDialog(
+                title = "清空全部录音？",
+                message = "将删除 ${recordings.size} 段 WAV，无法恢复。",
+                confirmLabel = "清空",
+                onConfirm = {
+                    showClearRecordings = false
+                    RecordingStore.clear(context)
+                    hapticTap()
+                },
+                onDismiss = { showClearRecordings = false },
             )
         }
     }

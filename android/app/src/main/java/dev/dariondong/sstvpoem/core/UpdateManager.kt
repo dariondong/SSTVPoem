@@ -301,7 +301,7 @@ object UpdateManager {
         }
         // Pick the package for this device's ABI first (arm64-v8a, then
         // armeabi-v7a, ...), then the universal fallback, then any legacy APK.
-        val picked: JSONObject? = run {
+        val picked: JSONObject = run {
             for (abi in Build.SUPPORTED_ABIS) {
                 val match = apkAssets.firstOrNull { asset ->
                     asset.optString("name").contains("-$abi", ignoreCase = true)

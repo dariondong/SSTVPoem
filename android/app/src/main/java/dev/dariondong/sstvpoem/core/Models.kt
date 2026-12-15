@@ -33,6 +33,7 @@ data class ReceivedFrame(
 data class ReceiverState(
     val listening: Boolean = false,
     val demo: Boolean = false,
+    val replay: Boolean = false,
     val phase: RxPhase = RxPhase.IDLE,
     val auto: Boolean = true,
     val modeId: Int = 0,
@@ -67,7 +68,8 @@ data class AppSettings(
     val rxInputDeviceId: Int = 0,      // 0 = system default
     val txOutputDeviceId: Int = 0,     // 0 = system default
     val preferUnprocessed: Boolean = true,
-    val autoSave: Boolean = true,
+    val autoSave: Boolean = false,
+    val autoRecord: Boolean = true,
     val keepScreenOn: Boolean = true,
     val haptics: Boolean = true,
 )

@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.ArchiveItem
 import dev.dariondong.sstvpoem.core.ArchiveStore
+import dev.dariondong.sstvpoem.core.ReceiverController
+import dev.dariondong.sstvpoem.core.RecordingItem
+import dev.dariondong.sstvpoem.core.RecordingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,112 +58,275 @@ fun ArchiveScreen(
     onGoReceive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val items by ArchiveStore.items.collectAsStateWithLifecycle()
+    val recordings by RecordingStore.items.collectAsStateWithLifecycle()
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var recordingsMode by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteRecording by remember { mutableStateOf<RecordingItem?>(null) }
     val filtered = remember(items, favoritesOnly) {
         if (favoritesOnly) items.filter { it.favorite } else items
     }
     val rows = remember(filtered) { filtered.chunked(2) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-    ) {
-        item(key = "header") {
-            PageHeader(
-                index = "03",
-                english = "ARCHIVE",
-                title = "档案",
-                subtitle = "从空中收到的，都在这里。",
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
-                aside = {
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item(key = "header") {
+                PageHeader(
+                    index = "03",
+                    english = "ARCHIVE",
+                    title = "档案",
+                    subtitle = "从空中收到的，都在这里。",
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                    aside = {
+                        Text(
+                            text = (if (recordingsMode) recordings.size else items.size).toString().padStart(2, '0'),
+                            style = PoemType.asideValue,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        PixelLabel(en = if (recordingsMode) "RECORDINGS" else "IMAGES")
+                    },
+                )
+            }
+            item(key = "tabs") {
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Row(
+                        Modifier.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        TextChoice(
+                            text = "图像",
+                            selected = !recordingsMode,
+                            onClick = { recordingsMode = false },
+                        )
+                        Spacer(Modifier.width(20.dp))
+                        TextChoice(
+                            text = "录音",
+                            selected = recordingsMode,
+                            onClick = { recordingsMode = true },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = if (recordingsMode) "${recordings.size} 段" else "${items.size} 张",
+                            style = PoemType.tinyCaption,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                    Rule(Modifier.padding(horizontal = 20.dp))
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+
+            if (recordingsMode) {
+                item(key = "rec-intro") {
                     Text(
-                        text = items.size.toString().padStart(2, '0'),
-                        style = PoemType.asideValue,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    PixelLabel(en = "IMAGES")
-                },
-            )
-        }
-        item(key = "filters") {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Row(
-                    Modifier.padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    TextChoice(
-                        text = "全部",
-                        selected = !favoritesOnly,
-                        onClick = { favoritesOnly = false },
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    TextChoice(
-                        text = "收藏",
-                        selected = favoritesOnly,
-                        onClick = { favoritesOnly = true },
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = if (favoritesOnly) "${items.count { it.favorite }} 张" else "${items.size} 张",
-                        style = PoemType.tinyCaption,
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        text = "守听/演示的音频按设置自动记录；回放会重新解码，图像在接收页保存。",
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 17.sp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
                 }
-                Rule(Modifier.padding(horizontal = 20.dp))
-                Spacer(Modifier.height(14.dp))
+                if (recordings.isEmpty()) {
+                    item(key = "rec-empty") {
+                        RecordingsEmptyState(onGoReceive = onGoReceive)
+                    }
+                } else {
+                    items(
+                        items = recordings,
+                        key = { "rec-${it.fileName}" },
+                    ) { recording ->
+                        RecordingRow(
+                            item = recording,
+                            onReplay = {
+                                ReceiverController.startReplay(context, recording.file)
+                                onGoReceive()
+                            },
+                            onDelete = { pendingDeleteRecording = recording },
+                        )
+                    }
+                    item(key = "rec-end") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            Rule()
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                PixelLabel(cn = "到底", en = "END OF RECORDINGS")
+                                Spacer(Modifier.weight(1f))
+                                Text("${recordings.size} 段", style = PoemType.tinyCaption)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+            } else {
+                item(key = "filters") {
+                    Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            TextChoice(
+                                text = "全部",
+                                selected = !favoritesOnly,
+                                onClick = { favoritesOnly = false },
+                            )
+                            Spacer(Modifier.width(20.dp))
+                            TextChoice(
+                                text = "收藏",
+                                selected = favoritesOnly,
+                                onClick = { favoritesOnly = true },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = if (favoritesOnly) "${items.count { it.favorite }} 张" else "${items.size} 张",
+                                style = PoemType.tinyCaption,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                        Rule(Modifier.padding(horizontal = 20.dp))
+                        Spacer(Modifier.height(14.dp))
+                    }
+                }
+
+                if (rows.isEmpty()) {
+                    item(key = "empty") {
+                        ArchiveEmptyState(
+                            favoritesOnly = favoritesOnly,
+                            onGoReceive = onGoReceive,
+                            onShowAll = { favoritesOnly = false },
+                        )
+                    }
+                } else {
+                    items(
+                        items = rows,
+                        key = { row -> row.joinToString("+") { it.id } },
+                    ) { row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 0.dp)
+                                .padding(bottom = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            row.forEach { item ->
+                                ArchiveTile(
+                                    item = item,
+                                    onClick = { onOpen(item) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (row.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    item(key = "end") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            Rule()
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                PixelLabel(cn = "到底", en = "END OF ARCHIVE")
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = if (favoritesOnly) "${filtered.size} 张收藏" else "${filtered.size} 张图像",
+                                    style = PoemType.tinyCaption,
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
             }
         }
 
-        if (rows.isEmpty()) {
-            item(key = "empty") {
-                ArchiveEmptyState(
-                    favoritesOnly = favoritesOnly,
-                    onGoReceive = onGoReceive,
-                    onShowAll = { favoritesOnly = false },
+        pendingDeleteRecording?.let { recording ->
+            PoemConfirmDialog(
+                title = "删除这段录音？",
+                message = "WAV 文件会从本机删除，无法恢复。",
+                confirmLabel = "删除",
+                onConfirm = {
+                    RecordingStore.delete(context, recording)
+                    pendingDeleteRecording = null
+                },
+                onDismiss = { pendingDeleteRecording = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordingRow(
+    item: RecordingItem,
+    onReplay: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = dateTimeStamp(item.createdAtMs),
+                    style = PoemType.modeValue,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "${clockStamp(item.durationMs)} · ${formatBytes(item.sizeBytes)} · ${if (item.source == "DEMO") "演示" else "守听"}",
+                    style = PoemType.listSubtitle.copy(fontSize = 11.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        } else {
-            items(
-                items = rows,
-                key = { row -> row.joinToString("+") { it.id } },
-            ) { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 0.dp)
-                        .padding(bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    row.forEach { item ->
-                        ArchiveTile(
-                            item = item,
-                            onClick = { onOpen(item) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (row.size == 1) {
-                        Spacer(Modifier.weight(1f))
-                    }
+            Spacer(Modifier.width(8.dp))
+            TextAction(
+                text = "回放解码",
+                onClick = onReplay,
+                underlined = true,
+            )
+            Spacer(Modifier.width(6.dp))
+            TextAction(
+                text = "删除",
+                onClick = onDelete,
+                color = Signal,
+            )
+        }
+        Rule()
+    }
+}
+
+@Composable
+private fun RecordingsEmptyState(onGoReceive: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        PlateFrame {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.size(5.dp).background(Ink))
+                    Box(Modifier.size(5.dp).background(Ink))
+                    Box(Modifier.size(5.dp).background(Signal))
                 }
-            }
-            item(key = "end") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Rule()
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        PixelLabel(cn = "到底", en = "END OF ARCHIVE")
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = if (favoritesOnly) "${filtered.size} 张收藏" else "${filtered.size} 张图像",
-                            style = PoemType.tinyCaption,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "还没有录音。",
+                    style = PoemType.epigraph.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = "守听或演示时，会自动保存可回放的 WAV。",
+                    style = PoemType.subtitle,
+                )
             }
         }
+        Spacer(Modifier.height(8.dp))
+        ArrowAction(text = "去守听", onClick = onGoReceive)
     }
 }
 

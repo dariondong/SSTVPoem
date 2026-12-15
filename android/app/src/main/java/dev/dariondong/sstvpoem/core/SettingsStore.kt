@@ -20,6 +20,7 @@ object SettingsStore {
     private const val KEY_TX_OUTPUT = "txOutputDeviceId"
     private const val KEY_PREFER_UNPROCESSED = "preferUnprocessed"
     private const val KEY_AUTO_SAVE = "autoSave"
+    private const val KEY_AUTO_RECORD = "autoRecord"
     private const val KEY_KEEP_SCREEN_ON = "keepScreenOn"
     private const val KEY_HAPTICS = "haptics"
 
@@ -42,7 +43,8 @@ object SettingsStore {
                 rxInputDeviceId = p.getInt(KEY_RX_INPUT, 0),
                 txOutputDeviceId = p.getInt(KEY_TX_OUTPUT, 0),
                 preferUnprocessed = p.getBoolean(KEY_PREFER_UNPROCESSED, true),
-                autoSave = p.getBoolean(KEY_AUTO_SAVE, true),
+                autoSave = p.getBoolean(KEY_AUTO_SAVE, false),
+                autoRecord = p.getBoolean(KEY_AUTO_RECORD, true),
                 keepScreenOn = p.getBoolean(KEY_KEEP_SCREEN_ON, true),
                 haptics = p.getBoolean(KEY_HAPTICS, true),
             )
@@ -81,6 +83,10 @@ object SettingsStore {
         update(context) { it.copy(autoSave = enabled) }
     }
 
+    fun setAutoRecord(context: Context, enabled: Boolean) {
+        update(context) { it.copy(autoRecord = enabled) }
+    }
+
     fun setKeepScreenOn(context: Context, enabled: Boolean) {
         update(context) { it.copy(keepScreenOn = enabled) }
     }
@@ -100,6 +106,7 @@ object SettingsStore {
             .putInt(KEY_TX_OUTPUT, next.txOutputDeviceId)
             .putBoolean(KEY_PREFER_UNPROCESSED, next.preferUnprocessed)
             .putBoolean(KEY_AUTO_SAVE, next.autoSave)
+            .putBoolean(KEY_AUTO_RECORD, next.autoRecord)
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOn)
             .putBoolean(KEY_HAPTICS, next.haptics)
             .apply()

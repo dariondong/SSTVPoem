@@ -3,6 +3,7 @@ package dev.dariondong.sstvpoem
 import android.app.Application
 import dev.dariondong.sstvpoem.core.ArchiveStore
 import dev.dariondong.sstvpoem.core.ReceiverService
+import dev.dariondong.sstvpoem.core.RecordingStore
 import dev.dariondong.sstvpoem.core.SettingsStore
 
 /**
@@ -15,6 +16,7 @@ class SstvPoemApp : Application() {
         super.onCreate()
         SettingsStore.init(this)
         ArchiveStore.init(this)
+        RecordingStore.init(this)
         runCatching { ReceiverService.ensureChannel(this) }
     }
 }
