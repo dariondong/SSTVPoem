@@ -5,6 +5,11 @@ name: Emulator smoke
 # not build or sign anything.
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Install this release tag's x86_64 APK (e.g. v0.2.0) instead of the latest CI artifact; used for self-update QA."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -18,14 +23,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download latest CI APK
+      - name: Download APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          run_id="$(gh run list --workflow=android.yml --status=success --limit=1 --json databaseId -q '.[0].databaseId')"
-          echo "Using successful Android CI run: $run_id"
-          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n SSTVPoem-apk -D dist
+          mkdir -p dist
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            echo "Using release ${{ inputs.release_tag }}"
+            gh release download "${{ inputs.release_tag }}" -R "$GITHUB_REPOSITORY" -D dist \
+              --pattern '*x86_64*.apk' --pattern '*x86_64*.apk.sha256' --pattern '*universal*.apk'
+          else
+            run_id="$(gh run list --workflow=android.yml --status=success --limit=1 --json databaseId -q '.[0].databaseId')"
+            echo "Using successful Android CI run: $run_id"
+            gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n SSTVPoem-apk -D dist
+          fi
           ls -l dist
 
       - name: Enable KVM

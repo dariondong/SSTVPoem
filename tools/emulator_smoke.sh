@@ -71,6 +71,14 @@ if tap_by_text "播放演示信号"; then
   sleep 14
   shot 05-receive-demo-complete.png
   capture_ui screens/ui-receive-complete.xml
+  # Auto-save is off by default: save manually from the sticky bar, then verify
+  # the archive gets the image.
+  if tap_by_text "保存图像"; then
+    sleep 2
+    shot 05b-receive-saved.png
+  else
+    echo "manual save button not found"
+  fi
 else
   echo "demo button not found by text; see ui-receive-scrolled.xml"
 fi
@@ -88,6 +96,24 @@ if tap_by_text "点按查看"; then
   sleep 2
 else
   echo "archive tile not found by content-desc"
+fi
+
+# Archive → 录音: replay the auto-recorded demo WAV and decode it again.
+if tap_by_text "录音"; then
+  sleep 2
+  shot 06b-recordings.png
+  capture_ui screens/ui-recordings.xml
+  if tap_by_text "回放解码"; then
+    sleep 2
+    shot 06c-replay-start.png
+    sleep 22
+    shot 06d-replay-complete.png
+    capture_ui screens/ui-replay-complete.xml
+  else
+    echo "replay button not found"
+  fi
+else
+  echo "recordings tab not found"
 fi
 
 # 02 Encode.
@@ -164,13 +190,24 @@ fi
 # About page: open Settings → 关于 SSTVPoem, capture the auto update check.
 adb shell input tap 945 2280
 sleep 2
+# The settings page grew; bring the About row into view.
+adb shell input swipe 540 1800 540 900 400
+sleep 1
+adb shell input swipe 540 1800 540 900 400
+sleep 1
 if tap_by_text "关于 SSTVPoem"; then
   sleep 2
   shot 18-about.png
   # The page checks GitHub on open; allow network + layout to settle.
-  sleep 5
+  sleep 6
   shot 19-about-update.png
   capture_ui screens/ui-about.xml
+  if tap_by_text "查看更新内容"; then
+    sleep 2
+    shot 20-release-notes.png
+    adb shell input keyevent 4
+    sleep 1
+  fi
   adb shell input keyevent 4
   sleep 1
 else
