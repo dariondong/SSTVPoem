@@ -272,6 +272,21 @@ else
   echo "start-listening button not found by text"
 fi
 
+# A listening session must leave a WAV even when no image was decoded. The
+# emulator runs without host audio, so this mostly proves finalisation/listing;
+# the real microphone path shares the same recorder.
+adb shell input tap 675 2280
+sleep 2
+if tap_by_text "录音"; then
+  sleep 2
+  shot 16b-recordings-rx.png
+  capture_ui screens/ui-recordings-rx.xml
+else
+  echo "recordings tab not found after mic"
+fi
+adb shell input tap 135 2280
+sleep 2
+
 # Open the mode sheet on the receive page.
 if tap_by_text "更换"; then
   sleep 2
