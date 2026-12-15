@@ -258,7 +258,7 @@ if tap_by_text "存为预设" || tap_by_text "管理预设"; then
   sleep 2
   shot 08b-preset-sheet.png
   capture_ui screens/ui-preset-sheet.xml
-  if tap_by_text "保存当前配置"; then
+  if tap_by_text "保存为预设"; then
     sleep 2
     shot 08c-preset-saved.png
     capture_ui screens/ui-preset-saved.xml
@@ -270,7 +270,7 @@ if tap_by_text "存为预设" || tap_by_text "管理预设"; then
   fi
   if tap_by_text "管理预设"; then
     sleep 2
-    if tap_by_text "保存当前配置"; then
+    if tap_by_text "保存为预设"; then
       sleep 2
       shot 08d-preset-two.png
       capture_ui screens/ui-preset-two.xml

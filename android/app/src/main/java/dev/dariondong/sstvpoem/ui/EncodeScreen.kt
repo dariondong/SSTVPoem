@@ -669,7 +669,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
-                    Text("保存当前配置", style = PoemType.action)
+                    Text("当前配置", style = PoemType.action)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "${mode.name} · ${if (useFit) "留边" else "裁切"} · $outputName",
@@ -685,7 +685,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     )
                     Spacer(Modifier.height(10.dp))
                     PrimaryAction(
-                        text = "保存当前配置",
+                        text = "保存为预设",
                         caption = "SAVE PRESET",
                         active = false,
                         enabled = presetName.isNotBlank(),
