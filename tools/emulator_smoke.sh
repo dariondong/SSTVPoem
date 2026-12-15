@@ -131,7 +131,10 @@ if tap_by_text "点按查看"; then
   sleep 1
   adb shell input swipe 540 1900 540 700 300
   sleep 1
+  editor_opened=0
+  editor_saved=0
   if tap_by_text "加文字"; then
+    editor_opened=1
     sleep 2
     shot 07b-editor.png
     capture_ui screens/ui-editor.xml
@@ -139,11 +142,10 @@ if tap_by_text "点按查看"; then
       sleep 1
       shot 07c-editor-text.png
       if tap_by_text "存为新档案"; then
+        editor_saved=1
         sleep 3
         shot 07d-editor-saved.png
         capture_ui screens/ui-editor-saved.xml
-        adb shell input keyevent 4
-        sleep 1
       else
         echo "editor apply button not found"
       fi
@@ -153,6 +155,12 @@ if tap_by_text "点按查看"; then
   else
     echo "editor entry not found"
   fi
+  if [ "${editor_opened}" = "1" ] && [ "${editor_saved}" = "0" ]; then
+    # Still inside the editor: cancel it before leaving the detail page.
+    adb shell input keyevent 4
+    sleep 1
+  fi
+  # From the (new or original) detail page, return once to the archive list.
   adb shell input keyevent 4
   sleep 2
 else
