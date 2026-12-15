@@ -592,6 +592,11 @@ object ReceiverController {
                 failSession(session, message)
             }
         } finally {
+            // Finalise every microphone session. This was the missing call that
+            // made "守听没有录音": .wav.part files were written but never closed
+            // or renamed into the recordings list. Listening recordings are kept
+            // even when no image was decoded, so they can be reviewed later.
+            closeRecorder(session, alwaysKeep = true)
             if (session.running && !session.failed) {
                 failSession(session, "音频采集中断。")
             }
@@ -911,12 +916,17 @@ object ReceiverController {
         session.recorder = RecordingStore.newRecorder(session.appContext, prefix, sampleRate)
     }
 
-    /** Finalise the recording; it is kept only when at least one image was seen. */
-    private fun closeRecorder(session: RxSession) {
+    /**
+     * Finalise the recording. Microphone listening sessions pass [alwaysKeep]
+     * so any captured WAV survives even without a decoded image; demos keep a
+     * recording only when an image was seen. Replay/fast-decode sessions never
+     * create a recorder.
+     */
+    private fun closeRecorder(session: RxSession, alwaysKeep: Boolean = false) {
         val recorder = session.recorder
         session.recorder = null
         if (recorder != null) {
-            runCatching { recorder.close(keep = session.sawImage) }
+            runCatching { recorder.close(keep = alwaysKeep || session.sawImage) }
         }
     }
 

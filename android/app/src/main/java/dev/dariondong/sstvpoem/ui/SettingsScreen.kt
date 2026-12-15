@@ -183,7 +183,7 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
                 )
                 SwitchRow(
                     label = "接收时自动录音",
-                    description = "守听/演示时保存 WAV，可在 档案→录音 回放重解码。下次会话生效。",
+                    description = "守听时保存 WAV（未解出图像也保留），可在档案→录音回放；演示解出图像才保留。下次会话生效。",
                     checked = settings.autoRecord,
                     onCheckedChange = { SettingsStore.setAutoRecord(context, it) },
                 )

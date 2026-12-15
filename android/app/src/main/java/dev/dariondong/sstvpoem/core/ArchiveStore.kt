@@ -132,6 +132,41 @@ object ArchiveStore {
     }
 
     /**
+     * Saves an edited copy of [source] as a new archive item, preserving its
+     * call sign, frequency, notes, favourite flag and reception metadata. The
+     * original file/item is untouched. Source is recorded as `EDIT`.
+     */
+    fun saveEdited(
+        context: Context,
+        source: ArchiveItem,
+        width: Int,
+        height: Int,
+        argb: IntArray,
+    ): ArchiveItem? {
+        val latest = _items.value.firstOrNull { it.id == source.id } ?: source
+        val saved = saveImage(
+            context = context,
+            width = width,
+            height = height,
+            argb = argb,
+            modeId = latest.modeId,
+            modeName = latest.modeName,
+            complete = latest.complete,
+            durationMs = latest.durationMs,
+            snrDb = latest.snrDb,
+            source = "EDIT",
+        ) ?: return null
+        val withMeta = saved.copy(
+            favorite = latest.favorite,
+            callsign = latest.callsign,
+            frequencyMhz = latest.frequencyMhz,
+            notes = latest.notes,
+        )
+        update(context, withMeta)
+        return _items.value.firstOrNull { it.id == saved.id } ?: withMeta
+    }
+
+    /**
      * Updates the editable metadata (favorite, callsign, frequency, notes) of an
      * existing item. Immutable fields are taken from the stored record.
      */

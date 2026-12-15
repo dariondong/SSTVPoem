@@ -94,6 +94,14 @@ if tap_by_text "播放演示信号"; then
   shot 03-receive-demo-listening.png
   sleep 5
   shot 04-receive-demo-image.png
+  # Save a snapshot while the image is still arriving, then keep receiving and
+  # save the final image as well. Both should land in the archive.
+  if tap_by_text "保存当前"; then
+    sleep 2
+    shot 04b-receive-mid-saved.png
+  else
+    echo "mid-save button not found"
+  fi
   sleep 14
   shot 05-receive-demo-complete.png
   capture_ui screens/ui-receive-complete.xml
@@ -118,6 +126,33 @@ if tap_by_text "点按查看"; then
   sleep 3
   shot 07-archive-detail.png
   capture_ui screens/ui-archive-detail.xml
+  # Scroll to the action row and exercise the text editor; save as a new item.
+  adb shell input swipe 540 1900 540 700 300
+  sleep 1
+  adb shell input swipe 540 1900 540 700 300
+  sleep 1
+  if tap_by_text "加文字"; then
+    sleep 2
+    shot 07b-editor.png
+    capture_ui screens/ui-editor.xml
+    if tap_by_text "73"; then
+      sleep 1
+      shot 07c-editor-text.png
+      if tap_by_text "存为新档案"; then
+        sleep 3
+        shot 07d-editor-saved.png
+        capture_ui screens/ui-editor-saved.xml
+        adb shell input keyevent 4
+        sleep 1
+      else
+        echo "editor apply button not found"
+      fi
+    else
+      echo "editor quick text not found"
+    fi
+  else
+    echo "editor entry not found"
+  fi
   adb shell input keyevent 4
   sleep 2
 else

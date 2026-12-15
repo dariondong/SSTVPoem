@@ -74,6 +74,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     var useFit by rememberSaveable { mutableStateOf(true) }
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var sourceLabel by remember { mutableStateOf("") }
+    var editorSource by remember { mutableStateOf<Bitmap?>(null) }
     var loadingSource by remember { mutableStateOf(true) }
     var sourceProblem by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -342,6 +343,25 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                         underlined = true,
                         enabled = !loadingSource,
                     )
+                    Text(
+                        text = "·",
+                        style = PoemType.meta.copy(fontSize = 15.sp, color = Faint),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                    )
+                    TextAction(
+                        text = "加文字",
+                        onClick = {
+                            val current = sourceBitmap
+                            if (current != null) {
+                                stopPlaybackIfNeeded()
+                                notice = null
+                                sourceProblem = null
+                                editorSource = current
+                            }
+                        },
+                        underlined = true,
+                        enabled = !loadingSource && sourceBitmap != null,
+                    )
                 }
 
                 Row(
@@ -516,6 +536,24 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     hapticTap()
                 },
                 onDismiss = { showOutputSheet = false },
+            )
+        }
+
+        val editing = editorSource
+        if (editing != null) {
+            ImageEditorScreen(
+                source = editing,
+                applyLabel = "用于编码",
+                onCancel = { editorSource = null },
+                onApply = { edited ->
+                    sourceBitmap = edited
+                    sourceLabel = "已加文字"
+                    sourceProblem = null
+                    notice = "已把文字写入编码图像"
+                    editorSource = null
+                },
+                modifier = Modifier.fillMaxSize(),
+                applySystemInsets = false,
             )
         }
     }

@@ -1,5 +1,6 @@
 package dev.dariondong.sstvpoem.ui
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -62,6 +64,7 @@ import kotlin.math.roundToInt
 fun ArchiveDetailScreen(
     item: ArchiveItem,
     onBack: () -> Unit,
+    onOpenEdited: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -76,6 +79,7 @@ fun ArchiveDetailScreen(
     var notice by remember { mutableStateOf<String?>(null) }
     var noticeError by remember { mutableStateOf(false) }
     var savingGallery by remember { mutableStateOf(false) }
+    var editorSource by remember { mutableStateOf<Bitmap?>(null) }
 
     val file = remember(item.id, item.fileName) { ArchiveStore.file(context, item) }
     val bitmap = rememberArchiveBitmap(file, maxDimension = 1600, full = true)
@@ -114,7 +118,19 @@ fun ArchiveDetailScreen(
         onBack()
     }
 
-    BackHandler { saveAndBack() }
+    fun openEditor() {
+        val current = bitmap
+        if (current == null) {
+            notice = "图像文件缺失，无法编辑。"
+            noticeError = true
+            return
+        }
+        if (dirty) saveEdits()
+        notice = null
+        editorSource = current.asAndroidBitmap()
+    }
+
+    BackHandler(enabled = editorSource == null) { saveAndBack() }
 
     LaunchedEffect(notice) {
         if (notice != null) {
@@ -159,9 +175,46 @@ fun ArchiveDetailScreen(
         "DEMO" -> "演示信号"
         "REPLAY" -> "录音回放"
         "FILE" -> "音频文件"
+        "EDIT" -> "图像编辑"
         else -> item.source
     }
     val galleryNotice = notice
+
+    val editing = editorSource
+    if (editing != null) {
+        ImageEditorScreen(
+            source = editing,
+            applyLabel = "存为新档案",
+            onCancel = { editorSource = null },
+            onApply = { edited ->
+                editorSource = null
+                coroutineScope.launch {
+                    val newItem = withContext(Dispatchers.IO) {
+                        runCatching {
+                            ArchiveStore.saveEdited(
+                                context = context,
+                                source = item,
+                                width = edited.width,
+                                height = edited.height,
+                                argb = bitmapToArgb(edited),
+                            )
+                        }.getOrNull()
+                    }
+                    if (newItem != null) {
+                        notice = "已存为新档案"
+                        noticeError = false
+                        onOpenEdited(newItem.id)
+                    } else {
+                        notice = "另存失败。"
+                        noticeError = true
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            applySystemInsets = true,
+        )
+        return
+    }
 
     Column(
         modifier = modifier
@@ -381,6 +434,12 @@ fun ArchiveDetailScreen(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                TextAction(
+                    text = "加文字",
+                    onClick = { openEditor() },
+                    enabled = bitmap != null,
+                )
+                Spacer(Modifier.width(18.dp))
                 TextAction(
                     text = if (savingGallery) "正在保存…" else "保存到相册",
                     onClick = { saveToGallery() },

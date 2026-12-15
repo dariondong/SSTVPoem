@@ -90,7 +90,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     var showModeSheet by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingModeId by rememberSaveable { mutableIntStateOf(0) }
-    var manualSavedSeq by remember { mutableLongStateOf(-1L) }
+    var manualSavedFrameSeq by remember { mutableLongStateOf(-1L) }
     var savingManual by remember { mutableStateOf(false) }
     var manualSaveNote by remember { mutableStateOf<String?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -196,7 +196,15 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             lastCompleted = state.completedSeq
-            manualSavedSeq = -1L
+            manualSaveNote = null
+        }
+    }
+
+    // A new listening session gets fresh native frame counters; do not carry a
+    // saved-frame marker over from the previous session.
+    LaunchedEffect(state.listening) {
+        if (state.listening) {
+            manualSavedFrameSeq = -1L
             manualSaveNote = null
         }
     }
@@ -229,7 +237,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
             }
             savingManual = false
             if (saved != null) {
-                manualSavedSeq = snapshotState.completedSeq
+                manualSavedFrameSeq = snapshotFrame.seq
                 manualSaveNote = "已存入档案"
                 hapticTap()
             } else {
@@ -290,13 +298,21 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val imageReady = frame != null && (state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
-    val autoSaved = settings.autoSave
-    val savedManually = manualSavedSeq == state.completedSeq
+    // A frame can be snapshotted even while it is still arriving; a complete or
+    // partial final image uses the same bar. Saved state is tied to the frame
+    // sequence, so live re-saves and session changes are tracked correctly.
+    val imageReady = frame != null &&
+        (state.phase == RxPhase.IMAGE || state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
+    val frameSeq = frame?.seq ?: -1L
+    val autoSaved = settings.autoSave &&
+        (state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
+    val savedManually = frameSeq >= 0L && manualSavedFrameSeq == frameSeq
     val saved = autoSaved || savedManually
     val saveStatus = when {
         savingManual -> "正在保存…"
         manualSaveNote == "保存失败。" -> "保存失败"
+        state.phase == RxPhase.IMAGE && savedManually -> "已保存当前画面 · 继续接收"
+        state.phase == RxPhase.IMAGE -> "接收中"
         savedManually -> "已保存"
         autoSaved -> "已自动保存"
         state.phase == RxPhase.INCOMPLETE -> "已收到 · 未完成"
@@ -484,10 +500,19 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                             style = PoemType.meta.copy(fontSize = 11.sp),
                         )
                         Spacer(Modifier.weight(1f))
-                        Text(
-                            if (state.fast) "PCM16" else "48 KHZ / PCM16",
-                            style = PoemType.tinyCaption,
-                        )
+                        if (settings.autoRecord && !state.replay && !state.fast) {
+                            Box(Modifier.size(5.dp).background(Signal))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "录音中",
+                                style = PoemType.tinyCaption.copy(color = Signal),
+                            )
+                        } else {
+                            Text(
+                                if (state.fast) "PCM16" else "48 KHZ / PCM16",
+                                style = PoemType.tinyCaption,
+                            )
+                        }
                     }
                 }
 
@@ -510,6 +535,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 actionLabel = when {
                     savingManual -> "保存中…"
                     saved -> "再存一份"
+                    state.phase == RxPhase.IMAGE -> "保存当前"
                     else -> "保存图像"
                 },
                 primary = !saved,

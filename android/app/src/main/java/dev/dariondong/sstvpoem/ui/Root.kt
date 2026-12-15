@@ -113,6 +113,7 @@ fun SstvPoemRoot() {
                         ArchiveDetailScreen(
                             item = detail,
                             onBack = { detailId = null },
+                            onOpenEdited = { newId -> detailId = newId },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
