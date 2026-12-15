@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.AudioDevices
 import dev.dariondong.sstvpoem.core.AudioDeviceOption
@@ -902,39 +904,49 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         if (showEditor) {
             val base = editorBase ?: sourceBitmap
             if (base != null) {
-                ImageEditorScreen(
-                    source = base,
-                    applyLabel = "用于编码",
-                    onCancel = { showEditor = false },
-                    onApply = { edited, newLayers ->
-                        sourceBitmap = edited
-                        sourceLabel = "已编辑图像"
-                        sourceProblem = null
-                        notice = "已写入编码图像；编辑已保存，可再次打开"
-                        editorLayers = newLayers
-                        showEditor = false
-                        val origin = editorOriginLabel.ifBlank { "图像" }
-                        val existingId = editorProjectId
-                        coroutineScope.launch {
-                            val meta = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    EditProjectStore.save(context.applicationContext, base, newLayers, origin, existingId)
-                                }.getOrNull()
-                            }
-                            if (meta != null) {
-                                editorProjectId = meta.id
-                                editProjects = withContext(Dispatchers.IO) {
-                                    runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+                Dialog(
+                    onDismissRequest = { showEditor = false },
+                    properties = DialogProperties(
+                        usePlatformDefaultWidth = false,
+                        decorFitsSystemWindows = false,
+                    ),
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        ImageEditorScreen(
+                            source = base,
+                            applyLabel = "用于编码",
+                            onCancel = { showEditor = false },
+                            onApply = { edited, newLayers ->
+                                sourceBitmap = edited
+                                sourceLabel = "已编辑图像"
+                                sourceProblem = null
+                                notice = "已写入编码图像；编辑已保存，可再次打开"
+                                editorLayers = newLayers
+                                showEditor = false
+                                val origin = editorOriginLabel.ifBlank { "图像" }
+                                val existingId = editorProjectId
+                                coroutineScope.launch {
+                                    val meta = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            EditProjectStore.save(context.applicationContext, base, newLayers, origin, existingId)
+                                        }.getOrNull()
+                                    }
+                                    if (meta != null) {
+                                        editorProjectId = meta.id
+                                        editProjects = withContext(Dispatchers.IO) {
+                                            runCatching { EditProjectStore.list(context.applicationContext) }.getOrDefault(emptyList())
+                                        }
+                                    } else {
+                                        notice = "编辑已应用，但编辑记录保存失败。"
+                                    }
                                 }
-                            } else {
-                                notice = "编辑已应用，但编辑记录保存失败。"
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    applySystemInsets = false,
-                    initialLayers = editorLayers,
-                )
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            applySystemInsets = true,
+                            initialLayers = editorLayers,
+                        )
+                    }
+                }
             }
         }
     }

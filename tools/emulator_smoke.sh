@@ -154,7 +154,12 @@ if tap_by_text "点按查看"; then
       fi
       shot 07c-editor-text.png
       capture_ui screens/ui-editor-text.xml
-      # Selected element has a bounding box and corner handles; drag it.
+      # Selected element has a bounding box and corner handles; drag the
+      # bottom-right handle to scale the text, then move the element.
+      adb shell input swipe 608 1098 700 1190 500
+      sleep 1
+      shot 07c1-editor-scale.png
+      capture_ui screens/ui-editor-scale.xml
       adb shell input swipe 540 1100 380 980 600
       sleep 1
       shot 07c2-editor-moved.png

@@ -97,7 +97,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 ### 02 编码 / Encoder
 - Title block: `02 / ENCODER`, `编码`, one line: `把一张图像，交给空气。`
 - Plate with the prepared image preview (or empty plate with a plus/crop mark and `选择一张图像`). Same keyline/caption system.
-- Actions under plate: `选择图像` (system photo picker), `用测试卡` (bundled) and `加文字` (opens the free-canvas editor on the current source image). 
+- Actions under plate: `选择图像` (system photo picker), `用测试卡` (bundled) and `编辑图像` (opens the standard canvas editor on the current source image). Below is `编辑记录` plus a count/hint; it opens the saved-edit sheet. 
 - Image fitting row: `留边` / `裁切` two plain text options (no pill); `留边` keeps full image with black bars, `裁切` fills the target ratio.
 - Mode row opens TX mode sheet (no Auto). Caption shows `320 × 240`, duration and VIS.
 - Output: a row showing current audio output device (`音频输出 · 系统默认` / device name) that opens a bottom sheet to pick output.
@@ -110,7 +110,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings start with a `本地音频` row (`选择 WAV`, full-speed decode, no sound), then a concise note, then hairline rows (timestamp, duration, size, source) with `快速解码`, `回放 2×` and red `删除`; empty state with a `去守听` link.
 - Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail. Bottom end marker `到底 / END OF ARCHIVE` (and `END OF RECORDINGS`).
 - Empty state: large blank plate with crop marks, copy, and a text link `去接收`.
-- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `加文字`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `加文字` opens the free-canvas editor and saves the result as a new archive item (`图像编辑` source), keeping the original; Root then shows the new item.
+- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `加文字`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `编辑图像` opens the standard canvas editor and saves the result as a new archive item (`图像编辑` source), keeping the original; Root then shows the new item.
 
 ### 04 设置 / Settings
 - Title block `04 / SETTINGS`, `设置`.
@@ -129,13 +129,14 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - All general/privacy/licence/source text moved out of Settings into About.
 - Custom switch: rectangular, 40×22dp, 1.5dp ink outline; on = ink fill with a white 16dp square; off = white with ink square. No Material Switch thumb.
 
-### 自由画布 / Free canvas
-- Full-screen utility opened from archive detail or encoder. Top bar: `← 取消` + `自由画布 CANVAS`. Fixed bottom action bar with `存为新档案` or `用于编码`.
-- Canvas: keylined preview with the source aspect ratio; shows all layers and the current draft. Pointer gestures: tap selects the topmost element; drag moves a hit element (or the selected layer from anywhere); in `箭头/方框/画笔` mode a drag draws the element. Preview renders from a ≤1024 px copy, debounced 45 ms; apply renders full resolution off the main thread.
-- Toolbar (horizontally scrollable): `移动`, `+ 文字`, `箭头`, `方框`, `画笔`, `撤销`, `删除`; active tool is an ink block. A `图层` chip strip lists layers topmost-first and selects/toggles; auto-return to `移动` after drawing. Undo restores the layer list before structural actions (add/delete/move/draw), max 30 steps.
-- Text: new text layer starts empty and selected; underlined multiline field (max 90 chars, Fusion Pixel, Chinese), quick inserts `CQ` / `73` / `QSL` / `日期`, `字号` pixel slider (4.5%–22% of the short side), `文字底条` switch. The layer is freely dragged; `颜色` has 白/黑/红/黄/蓝/绿 swatches. Text wraps by character to image width with height-fit line cap and clamps inside the image.
-- Shapes: arrow with square-cap line + two head strokes, hollow rectangle outline, freehand brush (round cap/join, up to 400 points); `线宽` pixel slider 0.4%–3% of the short side. Colours use the same six swatches. `方框` hit testing is edge-based; arrows/brushes use distance-to-segment.
-- No layers / empty text disables apply and shows the hint. BackHandler cancels; Archive mode applies full-screen insets, Encode mode overlays below the masthead. No sliders from Material, no rounded cards; fixed labels are Chinese + pixel Latin micro-caps.
+### 标准画布编辑器 / Canvas editor
+- Full-screen utility opened from archive detail or encoder. Top bar: `取消`, `撤销`, `重做` and the caller's apply label (`存为新档案` / `用于编码`). The canvas is a dark ink workspace; chrome stays paper. Bottom panel is fixed (no scrolling form): tools, colour/actions, size/width slider or hint.
+- View: the base preview is drawn with a zoom/pan transform. Pinch zooms about the pinch centroid (1×–8×) and pans; one-finger drag on empty canvas pans when the image is larger than the viewport; zoom is clamped to the image. A small paper pill at the bottom-left shows `- / 100% / + / 适应` for explicit zoom control.
+- Selection: tap an element to select it; tapping empty space deselects. A Signal bounding box and Paper/Signal handles appear. Drag a body to move. Text, rectangle and brush handles resize (brush points scale about the opposite corner); arrow handles move either endpoint. Drag on empty canvas pans. `箭头/方框/画笔` tools draw with one finger and then return to `移动`.
+- Text: `文字` opens a bottom sheet (auto-focused multiline field, max 90 chars, Fusion Pixel, quick inserts `CQ` / `73` / `QSL` / `日期`, `确定`). New text is placed at the visible centre and selected. `改字` opens the same sheet for the selected text; `底条 开/关` controls the contrast plate; `字号` slider 3%–30% of the short side also works as a handle alternative. Text wraps by character and clamps inside the image.
+- Colours: white / black / red / yellow / blue / green swatches. They apply to the selected layer and become the default for new layers. `线宽` slider 0.4%–3%. `删除` removes the selected layer. Undo/redo cover add/delete/move/resize/colour/plate/size/width/text; max 40 snapshots.
+- Encoding edit records: applying an encode edit saves the base image (PNG) + layers (JSON) under filesDir/edit_projects. A second save in the same session updates the same record. `编辑记录` lists records (name, source, time, layer count) with `打开` / `删除`; open renders the flattened result for the encoder and reopens the editor on the original base + layers. Max 12 records, newest kept.
+- BackHandler closes the text sheet first, otherwise cancels; Archive mode applies full-screen insets, Encode mode overlays below the masthead. No Material sliders, no rounded cards.
 
 ### 05 关于 / About
 - Full-screen page reached from `04 设置 → 关于 SSTVPoem`; top bar `← 设置` + `关于 ABOUT`; back returns to the same tab.

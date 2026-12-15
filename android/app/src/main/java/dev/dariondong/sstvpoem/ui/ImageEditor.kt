@@ -783,24 +783,25 @@ fun ImageEditorScreen(
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextAction(
+                    ZoomButton(
                         text = "-",
-                        onClick = { zoomBy(1f / 1.25f) },
                         enabled = zoomState.value > 1.001f,
+                        onClick = { zoomBy(1f / 1.25f) },
                     )
                     Text(
                         text = "${(zoomState.value * 100f).roundToInt()}%",
                         style = PoemType.tinyCaption,
+                        modifier = Modifier.padding(horizontal = 6.dp),
                     )
-                    TextAction(
+                    ZoomButton(
                         text = "+",
-                        onClick = { zoomBy(1.25f) },
                         enabled = zoomState.value < 7.99f,
+                        onClick = { zoomBy(1.25f) },
                     )
-                    TextAction(
+                    ZoomButton(
                         text = "适应",
-                        onClick = { resetView() },
                         enabled = zoomState.value > 1.001f || panState.value != Offset.Zero,
+                        onClick = { resetView() },
                     )
                 }
             }
@@ -1135,6 +1136,27 @@ private fun resizeLayer(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun ZoomButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(36.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = PoemType.action.copy(
+                color = if (enabled) Ink else Faint,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
