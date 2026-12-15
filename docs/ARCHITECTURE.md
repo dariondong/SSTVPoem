@@ -41,26 +41,26 @@ tools/                        demo/test-card generation scripts
 | id | name | VIS (7-bit) | W×H | sec | family |
 |---|---|---|---|---|---|
 | 0 | Auto detect | — | — | — | auto |
-| 1 | Scottie S1 | 60 | 320×256 | 110 | Scottie |
-| 2 | Scottie S2 | 56 | 320×256 | 71 | Scottie |
-| 3 | Scottie DX | 76 | 320×256 | 269 | Scottie |
-| 4 | Martin M1 | 44 | 320×256 | 114 | Martin |
-| 5 | Martin M2 | 40 | 320×256 | 58 | Martin |
-| 6 | Robot 36 | 8 | 320×240 | 36 | Robot |
-| 7 | Robot 72 | 12 | 320×240 | 72 | Robot |
-| 8 | Wrasse SC2-180 | 55 | 320×256 | 182 | Wrasse |
-| 9 | Pasokon P3 | 113 | 640×496 | 203 | Pasokon |
-| 10 | Pasokon P5 | 114 | 640×496 | 305 | Pasokon |
-| 11 | Pasokon P7 | 115 | 640×496 | 406 | Pasokon |
-| 12 | PD-50 | 93 | 320×256 | 50 | PD |
-| 13 | PD-90 | 99 | 320×256 | 90 | PD |
-| 14 | PD-120 | 95 | 640×496 | 126 | PD |
-| 15 | PD-160 | 98 | 512×400 | 161 | PD |
-| 16 | PD-180 | 96 | 640×496 | 187 | PD |
-| 17 | PD-240 | 97 | 640×496 | 248 | PD |
-| 18 | PD-290 | 94 | 800×616 | 289 | PD |
+| 1 | Scottie S1 | 60 | 320×256 | 111 | Scottie |
+| 2 | Scottie S2 | 56 | 320×256 | 73 | Scottie |
+| 3 | Scottie DX | 76 | 320×256 | 271 | Scottie |
+| 4 | Martin M1 | 44 | 320×256 | 116 | Martin |
+| 5 | Martin M2 | 40 | 320×256 | 60 | Martin |
+| 6 | Robot 36 | 8 | 320×240 | 38 | Robot |
+| 7 | Robot 72 | 12 | 320×240 | 74 | Robot |
+| 8 | Wrasse SC2-180 | 55 | 320×256 | 184 | Wrasse |
+| 9 | Pasokon P3 | 113 | 640×496 | 205 | Pasokon |
+| 10 | Pasokon P5 | 114 | 640×496 | 306 | Pasokon |
+| 11 | Pasokon P7 | 115 | 640×496 | 408 | Pasokon |
+| 12 | PD-50 | 93 | 320×256 | 51 | PD |
+| 13 | PD-90 | 99 | 320×256 | 92 | PD |
+| 14 | PD-120 | 95 | 640×496 | 128 | PD |
+| 15 | PD-160 | 98 | 512×400 | 163 | PD |
+| 16 | PD-180 | 96 | 640×496 | 189 | PD |
+| 17 | PD-240 | 97 | 640×496 | 250 | PD |
+| 18 | PD-290 | 94 | 800×616 | 290 | PD |
 
-(Durations are nominal image times in seconds; the encoder's real airtime also includes the VIS/leader header (Robot 36 total is ~37.7 s). `encoderInfo.totalSamples` is the exact TX length; UI progress during TX must use it. `ModeCatalog.seconds` may be updated to exact airtime after measuring all modes. Mode ids 1..18 must map 1:1 to this table on both sides of the JNI boundary. `ModeCatalog` on Android is the UI source of truth; Rust maps ids internally.)
+(Durations are real encoder airtimes in seconds at 48 kHz, including the VIS/leader header (measured with `cargo run --example mode_durations`; Robot 36 is 37.71 s total). `encoderInfo.totalSamples` is the exact TX length; UI progress during TX must use it. Mode ids 1..18 must map 1:1 to this table on both sides of the JNI boundary. `ModeCatalog` on Android is the UI source of truth; Rust maps ids internally.)
 
 ### JNI bridge
 
