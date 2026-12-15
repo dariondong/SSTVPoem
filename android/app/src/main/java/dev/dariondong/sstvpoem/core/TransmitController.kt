@@ -355,8 +355,10 @@ object TransmitController {
                 .setBufferSizeInBytes(bufferBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
             val preferred = AudioDevices.outputDevice(app, SettingsStore.settings.value.txOutputDeviceId)
-            if (preferred != null) builder.setPreferredDevice(preferred)
             val audioTrack = builder.build()
+            if (preferred != null) {
+                runCatching { audioTrack.setPreferredDevice(preferred) }
+            }
             track = audioTrack
             session.audioTrack = audioTrack
             if (audioTrack.state != AudioTrack.STATE_INITIALIZED) {

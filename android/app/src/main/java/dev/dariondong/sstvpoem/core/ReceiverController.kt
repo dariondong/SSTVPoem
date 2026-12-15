@@ -564,8 +564,10 @@ object ReceiverController {
                             .setAudioSource(source)
                             .setAudioFormat(format)
                             .setBufferSizeInBytes(bufferBytes)
-                        if (device != null) builder.setPreferredDevice(device)
                         record = builder.build()
+                        if (device != null) {
+                            runCatching { record.setPreferredDevice(device) }
+                        }
                         if (record.state != AudioRecord.STATE_INITIALIZED) {
                             throw IllegalStateException("AudioRecord 未初始化")
                         }
