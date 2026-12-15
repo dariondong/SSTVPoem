@@ -269,7 +269,7 @@ fun ImageEditorScreen(
     }
 
     val options = CaptionOptions(text, color, size, position, plate)
-    val preview by produceState<Bitmap?>(initialValue = source, source, text, color, size, position, plate) {
+    val preview by produceState<Bitmap?>(source, source, text, color, size, position, plate) {
         delay(70)
         value = withContext(Dispatchers.Default) {
             if (text.isBlank()) {

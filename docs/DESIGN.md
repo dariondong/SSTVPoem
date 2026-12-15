@@ -91,13 +91,13 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 4. **Mode row** (tap opens mode sheet): `模式 / MODE` + `自动识别 · VIS` or current mode name + `更换` with an arrow. Hairlines above/below.
 5. **Telemetry table**: 4 columns separated by hairlines — 输入电平 (bar + dB), 信噪比 (dB), 进度 (%), 已用 (mm:ss). Label small, value large tabular.
 6. **Primary button**: full-width black rectangle 56dp, white label `开始守听` + small `START LISTENING`/arrow. While listening: white with 1.5dp black border, red square + `停止守听`; demo/replay/fast labels switch to `停止演示` / `停止回放` / `停止解码`. Secondary actions when idle: `播放演示信号` and `快速解码音频` (both underlined). While a playback session is active: `音频文件 · 全速解码` / `录音回放 · 2× 速度` / `演示信号 · 2× 速度` + `PCM16`.
-7. **Sticky save bar** (when a complete/partial image exists): above the tab bar, 1dp ink top rule, white; left = status (`已收到` / `已自动保存` / `已保存`) + `模式 · 来源`, right = black `保存图像` or outlined `再存一份`. It never overlays the image; the scroll content adds bottom inset. Auto-save is off by default, so this is the default manual-save path. Demo/replay keep their source label after they finish. 
+7. **Sticky save bar** (any time a frame exists, including mid-image): above the tab bar, 1dp ink top rule, white; left = status (`接收中` / `已保存当前画面 · 继续接收` / `已收到` / `已自动保存` / `已保存`) + `模式 · 来源`, right = black `保存当前` or `保存图像`, or outlined `再存一份`. Mid-image saves store an incomplete snapshot without interrupting reception; saved state follows the current frame sequence. It never overlays the image; the scroll content adds bottom inset. Auto-save is off by default, so this is the default manual-save path. While listening with auto-record on, the right side of the secondary row shows a red square + `录音中`.
 8. Footer: `今日 / TODAY` + one short original line (rotates by date), then the bottom tabs.
 
 ### 02 编码 / Encoder
 - Title block: `02 / ENCODER`, `编码`, one line: `把一张图像，交给空气。`
 - Plate with the prepared image preview (or empty plate with a plus/crop mark and `选择一张图像`). Same keyline/caption system.
-- Actions under plate: `选择图像` (system photo picker) and `使用测试卡` (bundled). 
+- Actions under plate: `选择图像` (system photo picker), `用测试卡` (bundled) and `加文字` (opens the caption editor on the current source image). 
 - Image fitting row: `留边` / `裁切` two plain text options (no pill); `留边` keeps full image with black bars, `裁切` fills the target ratio.
 - Mode row opens TX mode sheet (no Auto). Caption shows `320 × 240`, duration and VIS.
 - Output: a row showing current audio output device (`音频输出 · 系统默认` / device name) that opens a bottom sheet to pick output.
@@ -110,7 +110,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings start with a `本地音频` row (`选择 WAV`, full-speed decode, no sound), then a concise note, then hairline rows (timestamp, duration, size, source) with `快速解码`, `回放 2×` and red `删除`; empty state with a `去守听` link.
 - Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail. Bottom end marker `到底 / END OF ARCHIVE` (and `END OF RECORDINGS`).
 - Empty state: large blank plate with crop marks, copy, and a text link `去接收`.
-- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `收藏`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `再次编码` may be added if the plumbing is simple.
+- Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `加文字`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `加文字` opens the caption editor and saves the result as a new archive item (`图像编辑` source), keeping the original; Root then shows the new item.
 
 ### 04 设置 / Settings
 - Title block `04 / SETTINGS`, `设置`.
@@ -123,11 +123,18 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
   - 触感反馈 (switch)
   - 音频输出设备 (bottom sheet)
   - 自动保存收到的图像 (switch; off by default, manual save bar is the default)
-  - 接收时自动录音 (switch; on by default, WAV kept only for sessions with an image)
+  - 接收时自动录音 (switch; on by default; mic listening WAVs are always kept, demo WAVs only when an image was decoded)
   - 清空档案 / 清空录音 (red text actions; custom confirm, empty state disabled/faint)
   - 关于 SSTVPoem (opens the full-screen About page; shows version)
 - All general/privacy/licence/source text moved out of Settings into About.
 - Custom switch: rectangular, 40×22dp, 1.5dp ink outline; on = ink fill with a white 16dp square; off = white with ink square. No Material Switch thumb.
+
+### 图像文字编辑器 / Caption editor
+- Full-screen utility opened from archive detail or encoder. Top bar: `← 取消` + `文字工具 TEXT`. Fixed bottom action bar with `存为新档案` or `用于编码`.
+- Preview: 4:3-style keylined plate using the source aspect ratio, updated live (70 ms debounce). Text is rendered with Fusion Pixel; Chinese supported; whitespace trimmed.
+- Tools: `文字` multiline underlined field (max 90 chars) + quick inserts `CQ` / `73` / `QSL` / `日期`; 3×3 square anchor grid with current-anchor label; colour swatches 白/黑/红; size `小 / 中 / 大` as text tabs; `文字底条` switch. No sliders, no colour wheel, no rounded cards.
+- Rendering: character-level wrapping to image width, max 8 lines / height fit with truncation, optional contrast plate + 1px ink border; plate colours: white→ink, black→white, red→white. Source image is never modified; caller gets a new bitmap.
+- Editor BackHandler cancels; Archive mode applies full-screen insets, Encode mode overlays below the masthead.
 
 ### 05 关于 / About
 - Full-screen page reached from `04 设置 → 关于 SSTVPoem`; top bar `← 设置` + `关于 ABOUT`; back returns to the same tab.

@@ -22,11 +22,13 @@ data class RecordingItem(
  * Store and session recorder for received audio.
  *
  * When "接收时自动录音" is enabled, [ReceiverController] streams every sample it
- * feeds to the decoder into a `.wav.part` file. When the session ends the file
- * is finalised only if at least one image was seen; otherwise it is discarded.
- * A recording can be replayed (2× real time) from 档案 → 录音 to decode again,
- * with VIS/leader audio intact. Recordings are never uploaded and are stored in
- * `filesDir/recordings/`.
+ * feeds to the decoder into a `.wav.part` file. Microphone listening sessions
+ * are always finalised and kept, even when no image was decoded, so a quiet
+ * band or a missed VIS can still be reviewed and re-decoded. Demo sessions are
+ * kept only when an image was seen; replay/fast-decode sessions are never
+ * recorded. A recording can be replayed (2× real time) or fast-decoded from
+ * 档案 → 录音, with VIS/leader audio intact. Recordings are never uploaded and
+ * are stored in `filesDir/recordings/`.
  */
 object RecordingStore {
 
