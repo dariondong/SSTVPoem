@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.88"
 description = "SSTVPoem DSP core: streaming analog SSTV receiver and encoder with a JNI bridge"
-license = "MIT"
+license = "GPL-3.0-or-later"
 publish = false
 
 [lib]
