@@ -207,6 +207,21 @@ object ReceiverController {
      * always starts in Auto (VIS) mode. Replay itself is not recorded again.
      */
     fun startReplay(context: Context, recording: File) {
+        startPlayback(context, recording, replay = true, fast = false)
+    }
+
+    /**
+     * Decodes a WAV file (an in-app recording or a picked local file) as fast as
+     * the decoder can consume it, with no 2×/real-time pacing and no audio
+     * output. The same pipeline, telemetry, completion, manual save and optional
+     * auto-save apply; the image source is recorded as `FILE`. Fast decode is
+     * never recorded again and always starts in Auto (VIS) mode.
+     */
+    fun startFastDecode(context: Context, audioFile: File) {
+        startPlayback(context, audioFile, replay = false, fast = true)
+    }
+
+    private fun startPlayback(context: Context, audioFile: File, replay: Boolean, fast: Boolean) {
         val app = context.applicationContext
         appContext = app
 
@@ -214,22 +229,24 @@ object ReceiverController {
         TransmitController.awaitIdle(2500)
         stopCurrentSession(clearError = true, stopService = true)
 
-        if (!recording.isFile) {
-            setError("录音文件不存在或已被删除。")
+        if (!audioFile.isFile) {
+            setError("音频文件不存在或已被删除。")
             return
         }
         nextRequest()
         wantsCapture = true
         val session = RxSession(demo = true, initialModeId = 0, appContext = app)
-        session.replay = true
-        session.playbackFile = recording
+        session.replay = replay
+        session.fast = fast
+        session.playbackFile = audioFile
         synchronized(lifecycleLock) {
             current = session
             _frame.value = null
             _state.value = ReceiverState(
                 listening = true,
                 demo = true,
-                replay = true,
+                replay = replay,
+                fast = fast,
                 phase = RxPhase.IDLE,
                 auto = true,
                 modeId = 0,
@@ -237,13 +254,18 @@ object ReceiverController {
                 error = null,
             )
         }
-        val thread = Thread({ captureLoopDemo(session) }, "sstv-replay-capture")
+        val threadName = when {
+            fast -> "sstv-fast-capture"
+            replay -> "sstv-replay-capture"
+            else -> "sstv-playback-capture"
+        }
+        val thread = Thread({ captureLoopDemo(session) }, threadName)
         thread.isDaemon = true
         session.captureThread = thread
         try {
             thread.start()
         } catch (t: Throwable) {
-            failSession(session, "无法启动回放线程。")
+            failSession(session, if (fast) "无法启动快速解码线程。" else "无法启动回放线程。")
         }
     }
 
@@ -326,7 +348,7 @@ object ReceiverController {
             stopForegroundService()
             synchronized(lifecycleLock) {
                 if (current == null) {
-                    _state.update { it.copy(listening = false, demo = false, replay = false) }
+                    _state.update { it.copy(listening = false, demo = false, replay = false, fast = false) }
                 }
             }
             return
@@ -402,12 +424,12 @@ object ReceiverController {
             synchronized(lifecycleLock) {
                 if (current === old) {
                     current = null
-                    _state.update { it.copy(listening = false, demo = false, replay = false, error = null) }
+                    _state.update { it.copy(listening = false, demo = false, replay = false, fast = false, error = null) }
                 }
             }
         } else {
             synchronized(lifecycleLock) {
-                _state.update { it.copy(listening = false, demo = false, replay = false, error = null) }
+                _state.update { it.copy(listening = false, demo = false, replay = false, fast = false, error = null) }
             }
         }
         stopForegroundService()
@@ -646,7 +668,14 @@ object ReceiverController {
         try {
             if (!TransmitController.awaitIdle(3000)) {
                 if (session.running) {
-                    failSession(session, if (session.replay) "音频输出仍在播放，无法开始回放。" else "音频输出仍在播放，无法开始演示。")
+                    failSession(
+                        session,
+                        when {
+                            session.fast -> "音频输出仍在播放，无法开始快速解码。"
+                            session.replay -> "音频输出仍在播放，无法开始回放。"
+                            else -> "音频输出仍在播放，无法开始演示。"
+                        },
+                    )
                 }
                 return
             }
@@ -702,7 +731,9 @@ object ReceiverController {
             var remaining = header.dataBytes
             var chunkIndex = 0L
             val startNanos = System.nanoTime()
-            // 20 ms of audio every 10 ms of wall time = 2× real time.
+            // 20 ms of audio every 10 ms of wall time = 2× real time. Fast
+            // decode (session.fast) feeds as quickly as native back-pressure
+            // allows, with no wall-clock pacing.
             val periodNanos = 20_000_000L / DEMO_SPEED_FACTOR
 
             while (session.running && remaining > 0L) {
@@ -754,13 +785,16 @@ object ReceiverController {
                     return
                 }
                 if (eof) break
-                chunkIndex++
-                val targetNanos = startNanos + chunkIndex * periodNanos
-                if (!sleepUntil(targetNanos, session)) break
+                if (!session.fast) {
+                    chunkIndex++
+                    val targetNanos = startNanos + chunkIndex * periodNanos
+                    if (!sleepUntil(targetNanos, session)) break
+                }
             }
             if (!session.running) return
 
-            // Feed a short silence tail at the same 2x pace. A completed image
+            // Feed a short silence tail at the same 2x pace (or immediately for
+            // fast decode). A completed image
             // ignores it; a truncated stream closes as "incomplete" after the
             // receiver's ~1.5 s low-signal detector, so the demo always ends with
             // an ImageEnd (and its auto-save) instead of stopping on a partial
@@ -787,7 +821,7 @@ object ReceiverController {
                     return
                 }
                 silenceIndex++
-                if (!sleepUntil(silenceStart + silenceIndex * periodNanos, session)) break
+                if (!session.fast && !sleepUntil(silenceStart + silenceIndex * periodNanos, session)) break
             }
             if (!session.running) return
 
@@ -816,20 +850,34 @@ object ReceiverController {
             // Stopped from another thread.
         } catch (t: Throwable) {
             if (session.running) {
-                failSession(session, if (session.replay) "回放失败，请重试。" else "演示信号播放失败。")
+                failSession(
+                    session,
+                    when {
+                        session.fast -> "快速解码失败，请重试。"
+                        session.replay -> "回放失败，请重试。"
+                        else -> "演示信号播放失败。"
+                    },
+                )
             }
         } finally {
             runCatching { input?.close() }
             closeRecorder(session)
             if (session.running && !session.failed) {
-                failSession(session, if (session.replay) "回放已结束。" else "演示信号已结束。")
+                failSession(
+                    session,
+                    when {
+                        session.fast -> "快速解码已结束。"
+                        session.replay -> "回放已结束。"
+                        else -> "演示信号已结束。"
+                    },
+                )
             }
         }
     }
 
     /** Starts automatic recording when enabled; replay sessions are never recorded again. */
     private fun maybeStartRecorder(session: RxSession, prefix: String, sampleRate: Int) {
-        if (session.replay) return
+        if (session.replay || session.fast) return
         if (!SettingsStore.settings.value.autoRecord) return
         session.recorder = RecordingStore.newRecorder(session.appContext, prefix, sampleRate)
     }
@@ -877,6 +925,7 @@ object ReceiverController {
         val thread = Thread(
             { pollLoop(session) },
             when {
+                session.fast -> "sstv-fast-poller"
                 session.replay -> "sstv-replay-poller"
                 session.demo -> "sstv-demo-poller"
                 else -> "sstv-rx-poller"
@@ -952,6 +1001,7 @@ object ReceiverController {
                     listening = true,
                     demo = session.demo,
                     replay = session.replay,
+                    fast = session.fast,
                     phase = phase,
                     auto = status.auto,
                     modeId = resolvedModeId,
@@ -1019,7 +1069,12 @@ object ReceiverController {
                     complete = status.lastComplete,
                     durationMs = status.elapsedMs,
                     snrDb = status.snrDb,
-                    source = if (session.replay) "REPLAY" else if (session.demo) "DEMO" else "RX",
+                    source = when {
+                        session.fast -> "FILE"
+                        session.replay -> "REPLAY"
+                        session.demo -> "DEMO"
+                        else -> "RX"
+                    },
                 )
             }
             session.lastCompletedSeq = status.completedSeq
@@ -1108,6 +1163,7 @@ object ReceiverController {
         @Volatile
         var modeId: Int = initialModeId
         @Volatile var replay: Boolean = false
+        @Volatile var fast: Boolean = false
         @Volatile var playbackFile: File? = null
         @Volatile var sawImage: Boolean = false
         @Volatile var recorder: SessionRecorder? = null
@@ -1178,6 +1234,7 @@ object ReceiverController {
                         listening = false,
                         demo = false,
                         replay = false,
+                        fast = false,
                         phase = RxPhase.IDLE,
                         error = message,
                     )
@@ -1201,6 +1258,7 @@ object ReceiverController {
                         listening = false,
                         demo = false,
                         replay = false,
+                        fast = false,
                         error = if (clearError) null else it.error,
                     )
                 }
@@ -1218,6 +1276,7 @@ object ReceiverController {
                         listening = false,
                         demo = false,
                         replay = false,
+                        fast = false,
                         error = if (clearError) null else it.error,
                     )
                 }

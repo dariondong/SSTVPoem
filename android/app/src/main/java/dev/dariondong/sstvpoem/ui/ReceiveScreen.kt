@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.ArchiveStore
+import dev.dariondong.sstvpoem.core.AudioImport
 import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.ReceiverState
@@ -92,11 +93,42 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     var manualSavedSeq by remember { mutableLongStateOf(-1L) }
     var savingManual by remember { mutableStateOf(false) }
     var manualSaveNote by remember { mutableStateOf<String?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
 
     fun hapticTap() {
         if (settings.haptics) {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         }
+    }
+
+    // Demo, recording replay and quick decode all show their result at the top
+    // plate; pull the page back there when a playback session starts.
+    LaunchedEffect(state.listening, state.fast, state.replay, state.demo) {
+        if (state.listening && (state.fast || state.replay || state.demo)) {
+            scrollState.animateScrollTo(0)
+        }
+    }
+
+    fun importAudio(uri: Uri) {
+        importError = null
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AudioImport.importWav(context, uri) }
+            }
+            result.onSuccess { file ->
+                ReceiverController.startFastDecode(context, file)
+                hapticTap()
+            }.onFailure { t ->
+                importError = t.message ?: "无法读取音频文件。"
+            }
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) importAudio(uri)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -127,6 +159,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
 
     fun startDemo() {
         permissionMessage = null
+        importError = null
         if (tx.playing) TransmitController.stop()
         ReceiverController.startDemo(context)
         hapticTap()
@@ -187,6 +220,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     durationMs = snapshotState.elapsedMs,
                     snrDb = snapshotState.snrDb,
                     source = when {
+                        snapshotState.fast -> "FILE"
                         snapshotState.replay -> "REPLAY"
                         snapshotState.demo -> "DEMO"
                         else -> "RX"
@@ -231,12 +265,14 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     }
     val listening = state.listening
     val primaryText = when {
+        listening && state.fast -> "停止解码"
         listening && state.replay -> "停止回放"
         listening && state.demo -> "停止演示"
         listening -> "停止守听"
         else -> "开始守听"
     }
     val primaryCaption = when {
+        listening && state.fast -> "STOP DECODE"
         listening && state.replay -> "STOP REPLAY"
         listening && state.demo -> "STOP DEMO"
         listening -> "STOP"
@@ -267,6 +303,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         else -> "已收到"
     }
     val saveSource = when {
+        state.fast -> "音频文件"
         state.replay -> "录音回放"
         state.demo -> "演示信号"
         else -> "守听接收"
@@ -276,7 +313,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(bottom = if (imageReady) 96.dp else 24.dp),
         ) {
             PageHeader(
@@ -299,6 +336,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = when {
+                                listening && state.fast -> "快速解码中"
                                 listening && state.replay -> "回放中"
                                 listening && state.demo -> "演示中"
                                 listening -> "守听中"
@@ -311,6 +349,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(5.dp))
                     PixelLabel(
                         en = when {
+                            listening && state.fast -> "AUDIO FILE"
                             listening && state.replay -> "AUDIO FILE"
                             listening && state.demo -> "DEMO FILE"
                             else -> "AUDIO IN"
@@ -424,11 +463,20 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                             onClick = { startDemo() },
                             underlined = true,
                         )
+                        Spacer(Modifier.width(14.dp))
+                        TextAction(
+                            text = "快速解码音频",
+                            onClick = {
+                                importError = null
+                                audioPicker.launch(arrayOf("audio/*"))
+                            },
+                            underlined = true,
+                        )
                         Spacer(Modifier.weight(1f))
-                        Text("音频只在本机处理", style = PoemType.meta.copy(fontSize = 11.sp))
                     } else {
                         Text(
                             when {
+                                state.fast -> "音频文件 · 全速解码"
                                 state.replay -> "录音回放 · 2× 速度"
                                 state.demo -> "演示信号 · 2× 速度"
                                 else -> "音频只在本机处理"
@@ -436,8 +484,16 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                             style = PoemType.meta.copy(fontSize = 11.sp),
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("48 KHZ / PCM16", style = PoemType.tinyCaption)
+                        Text(
+                            if (state.fast) "PCM16" else "48 KHZ / PCM16",
+                            style = PoemType.tinyCaption,
+                        )
                     }
+                }
+
+                if (importError != null) {
+                    Spacer(Modifier.height(8.dp))
+                    NoticeStrip(message = importError!!)
                 }
 
                 Spacer(Modifier.height(18.dp))

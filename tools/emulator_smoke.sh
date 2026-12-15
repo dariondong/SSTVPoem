@@ -124,19 +124,36 @@ else
   echo "archive tile not found by content-desc"
 fi
 
-# Archive → 录音: replay the auto-recorded demo WAV and decode it again.
+# Archive → 录音: first full-speed decode (new in 0.2.1), then the 2× replay.
 if tap_by_text "录音"; then
   sleep 2
   shot 06b-recordings.png
   capture_ui screens/ui-recordings.xml
-  if tap_by_text "回放解码"; then
+  if tap_by_text "快速解码"; then
+    sleep 1
+    shot 06c-fast-start.png
+    sleep 7
+    shot 06d-fast-complete.png
+    capture_ui screens/ui-fast-complete.xml
+    # Back to Archive → 录音 for the paced 2× replay path.
+    adb shell input tap 675 2280
     sleep 2
-    shot 06c-replay-start.png
-    sleep 22
-    shot 06d-replay-complete.png
-    capture_ui screens/ui-replay-complete.xml
+    if tap_by_text "录音"; then
+      sleep 2
+      if tap_by_text "回放 2×"; then
+        sleep 2
+        shot 06e-replay-start.png
+        sleep 22
+        shot 06f-replay-complete.png
+        capture_ui screens/ui-replay-complete.xml
+      else
+        echo "2x replay button not found"
+      fi
+    else
+      echo "recordings tab not found on second visit"
+    fi
   else
-    echo "replay button not found"
+    echo "fast decode button not found"
   fi
 else
   echo "recordings tab not found"

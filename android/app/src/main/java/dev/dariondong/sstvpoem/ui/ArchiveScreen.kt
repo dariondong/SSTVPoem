@@ -1,5 +1,8 @@
 package dev.dariondong.sstvpoem.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,10 +43,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.ArchiveItem
 import dev.dariondong.sstvpoem.core.ArchiveStore
+import dev.dariondong.sstvpoem.core.AudioImport
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.RecordingItem
 import dev.dariondong.sstvpoem.core.RecordingStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -64,6 +70,30 @@ fun ArchiveScreen(
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var recordingsMode by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteRecording by remember { mutableStateOf<RecordingItem?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+
+    fun importAudio(uri: Uri) {
+        importError = null
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AudioImport.importWav(context, uri) }
+            }
+            result.onSuccess { file ->
+                ReceiverController.startFastDecode(context, file)
+                onGoReceive()
+            }.onFailure { t ->
+                importError = t.message ?: "无法读取音频文件。"
+            }
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) importAudio(uri)
+    }
+
     val filtered = remember(items, favoritesOnly) {
         if (favoritesOnly) items.filter { it.favorite } else items
     }
@@ -121,9 +151,49 @@ fun ArchiveScreen(
             }
 
             if (recordingsMode) {
+                item(key = "rec-file") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("本地音频", style = PoemType.listTitle)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "选择 WAV，全速解码，不播放声音。",
+                                    style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .background(Ink)
+                                    .clickable {
+                                        importError = null
+                                        audioPicker.launch(arrayOf("audio/*"))
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "选择 WAV",
+                                    style = PoemType.button.copy(
+                                        color = Paper,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (importError != null) {
+                            Spacer(Modifier.height(6.dp))
+                            NoticeStrip(message = importError!!)
+                        }
+                    }
+                }
                 item(key = "rec-intro") {
                     Text(
-                        text = "守听/演示的音频按设置自动记录；回放会重新解码，图像在接收页保存。",
+                        text = "守听/演示音频按设置自动记录；可快速解码或 2× 回放，图像在接收页保存。",
                         style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 17.sp),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
@@ -139,6 +209,10 @@ fun ArchiveScreen(
                     ) { recording ->
                         RecordingRow(
                             item = recording,
+                            onFast = {
+                                ReceiverController.startFastDecode(context, recording.file)
+                                onGoReceive()
+                            },
                             onReplay = {
                                 ReceiverController.startReplay(context, recording.file)
                                 onGoReceive()
@@ -259,13 +333,14 @@ fun ArchiveScreen(
 @Composable
 private fun RecordingRow(
     item: RecordingItem,
+    onFast: () -> Unit,
     onReplay: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -284,15 +359,25 @@ private fun RecordingRow(
             }
             Spacer(Modifier.width(8.dp))
             TextAction(
-                text = "回放解码",
-                onClick = onReplay,
-                underlined = true,
-            )
-            Spacer(Modifier.width(6.dp))
-            TextAction(
                 text = "删除",
                 onClick = onDelete,
                 color = Signal,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextAction(
+                text = "快速解码",
+                onClick = onFast,
+                underlined = true,
+            )
+            Spacer(Modifier.width(16.dp))
+            TextAction(
+                text = "回放 2×",
+                onClick = onReplay,
+                underlined = true,
             )
         }
         Rule()

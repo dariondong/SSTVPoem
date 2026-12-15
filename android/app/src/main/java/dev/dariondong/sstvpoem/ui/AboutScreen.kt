@@ -444,7 +444,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             // 03 — privacy.
             AboutSection("03", "隐私", "PRIVACY")
             Text(
-                text = "音频、图像与档案都在本机处理，不上传。只有检查更新时会访问 GitHub API 与 Release 下载地址；应用不含账号、统计或广告 SDK。",
+                text = "音频、图像与档案都在本机处理，不上传。只有检查更新时会访问 GitHub（API、Release 页面/Atom 源与下载地址）；应用不含账号、统计或广告 SDK。",
                 style = PoemType.bodySmall.copy(lineHeight = 21.sp),
             )
 

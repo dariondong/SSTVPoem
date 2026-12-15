@@ -56,7 +56,9 @@ fork builds as updates to the official app.
 1. `cd rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release`.
 2. Push commits to `main`; wait for `Android CI` to be green.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it now exercises
-   manual save, the recordings tab/replay and the About auto-update check.
+   manual save, the recordings fast decode + 2× replay, and the About
+   auto-update check (including a local WAV import via the receive page only when
+   the picker is driven manually; the recording fast-decode path is automated).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
    README if needed, and commit.
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.

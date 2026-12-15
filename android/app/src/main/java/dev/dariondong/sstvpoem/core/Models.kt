@@ -34,6 +34,7 @@ data class ReceiverState(
     val listening: Boolean = false,
     val demo: Boolean = false,
     val replay: Boolean = false,
+    val fast: Boolean = false,     // full-speed decode of a WAV (recordings or imported files)
     val phase: RxPhase = RxPhase.IDLE,
     val auto: Boolean = true,
     val modeId: Int = 0,

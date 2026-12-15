@@ -90,7 +90,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 3. **Ink waterfall** directly below the plate: 72–88dp high, white background, signal density as black ink; red marker at 1900Hz. Frequency ticks at 1.2 / 1.5 / 1.9 / 2.3 kHz. It is a printerly spectrogram, not a neon waterfall.
 4. **Mode row** (tap opens mode sheet): `模式 / MODE` + `自动识别 · VIS` or current mode name + `更换` with an arrow. Hairlines above/below.
 5. **Telemetry table**: 4 columns separated by hairlines — 输入电平 (bar + dB), 信噪比 (dB), 进度 (%), 已用 (mm:ss). Label small, value large tabular.
-6. **Primary button**: full-width black rectangle 56dp, white label `开始守听` + small `START LISTENING`/arrow. While listening: white with 1.5dp black border, red square + `停止守听`; demo/replay labels switch to `停止演示` / `停止回放`. One-line secondary action: `播放演示信号` (underlined text) + micro note `音频只在本机处理`. 
+6. **Primary button**: full-width black rectangle 56dp, white label `开始守听` + small `START LISTENING`/arrow. While listening: white with 1.5dp black border, red square + `停止守听`; demo/replay/fast labels switch to `停止演示` / `停止回放` / `停止解码`. Secondary actions when idle: `播放演示信号` and `快速解码音频` (both underlined). While a playback session is active: `音频文件 · 全速解码` / `录音回放 · 2× 速度` / `演示信号 · 2× 速度` + `PCM16`.
 7. **Sticky save bar** (when a complete/partial image exists): above the tab bar, 1dp ink top rule, white; left = status (`已收到` / `已自动保存` / `已保存`) + `模式 · 来源`, right = black `保存图像` or outlined `再存一份`. It never overlays the image; the scroll content adds bottom inset. Auto-save is off by default, so this is the default manual-save path. Demo/replay keep their source label after they finish. 
 8. Footer: `今日 / TODAY` + one short original line (rotates by date), then the bottom tabs.
 
@@ -107,7 +107,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 
 ### 03 档案 / Archive
 - Title block with count: `03 / ARCHIVE`, `档案`, `从空中收到的，都在这里。`; aside switches between `IMAGES` and `RECORDINGS` counts.
-- Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings show a concise note, then hairline rows (timestamp, duration, size, source) with `回放解码` and red `删除`; empty state with a `去守听` link.
+- Top category: `图像` / `录音` as plain underlined text tabs. Images keep `全部` / `收藏` filters. Recordings start with a `本地音频` row (`选择 WAV`, full-speed decode, no sound), then a concise note, then hairline rows (timestamp, duration, size, source) with `快速解码`, `回放 2×` and red `删除`; empty state with a `去守听` link.
 - Contact sheet: 2-column grid, square-corner keylined images, caption under each: mode + date, red star when favourite. Tap → detail. Bottom end marker `到底 / END OF ARCHIVE` (and `END OF RECORDINGS`).
 - Empty state: large blank plate with crop marks, copy, and a text link `去接收`.
 - Detail: back link `← 档案`; large image; plate caption (mode, VIS, dimensions); metadata table (收到时间, 时长, 信噪比, 来源, 状态); editable underlined fields for `呼号`, `频率 (MHz)`, `备注` with a `保存修改` action when dirty. Actions: `收藏`, `保存到相册`, `分享`, `删除` (confirm in a custom sheet). Red only for delete/live. `再次编码` may be added if the plumbing is simple.

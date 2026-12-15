@@ -158,6 +158,7 @@ fun ArchiveDetailScreen(
         "RX" -> "守听接收"
         "DEMO" -> "演示信号"
         "REPLAY" -> "录音回放"
+        "FILE" -> "音频文件"
         else -> item.source
     }
     val galleryNotice = notice
