@@ -17,7 +17,17 @@ adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
-adb install -r dist/*.apk
+# CI now publishes per-ABI APKs plus a universal one. The emulator is x86_64.
+APK="$(ls dist/*x86_64*.apk 2>/dev/null | head -n1 || true)"
+if [ -z "${APK}" ]; then
+  APK="$(ls dist/*universal*.apk 2>/dev/null | head -n1 || true)"
+fi
+if [ -z "${APK}" ]; then
+  echo "no x86_64/universal APK in dist/" >&2
+  exit 1
+fi
+echo "Installing ${APK}"
+adb install -r "${APK}"
 adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
 adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
 adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity
@@ -149,6 +159,22 @@ if tap_by_text "更换"; then
   sleep 1
 else
   echo "mode row not found by text"
+fi
+
+# About page: open Settings → 关于 SSTVPoem, capture the auto update check.
+adb shell input tap 945 2280
+sleep 2
+if tap_by_text "关于 SSTVPoem"; then
+  sleep 2
+  shot 18-about.png
+  # The page checks GitHub on open; allow network + layout to settle.
+  sleep 5
+  shot 19-about-update.png
+  capture_ui screens/ui-about.xml
+  adb shell input keyevent 4
+  sleep 1
+else
+  echo "about link not found by text"
 fi
 
 # App logcat (only the app process, if it is still alive).

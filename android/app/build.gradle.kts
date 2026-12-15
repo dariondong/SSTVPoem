@@ -38,8 +38,8 @@ android {
         applicationId = "dev.dariondong.sstvpoem"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         // The Rust core is built by cargo-ndk into src/main/jniLibs/<abi>/.
         ndk {
@@ -48,6 +48,18 @@ android {
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    // One APK per ABI plus a universal fallback. CI publishes all of them with
+    // per-file SHA-256; the in-app updater picks the package matching the
+    // device's primary ABI.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            isUniversalApk = true
         }
     }
 

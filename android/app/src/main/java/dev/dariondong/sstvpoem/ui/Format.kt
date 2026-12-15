@@ -63,3 +63,11 @@ fun poemForToday(): String {
     val day = LocalDate.now().dayOfYear
     return POEM_LINES[((day - 1) % POEM_LINES.size + POEM_LINES.size) % POEM_LINES.size]
 }
+
+/** Human-readable size for update assets and diagnostics. */
+fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    if (bytes < 1024L) return "$bytes B"
+    if (bytes < 1024L * 1024L) return String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+    return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}

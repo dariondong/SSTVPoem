@@ -3,6 +3,9 @@
 
     <!-- Microphone capture for RX. No storage permissions: MediaStore + FileProvider only. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- In-app updates only: check GitHub releases and download the official APK. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Android 13+: optional, only affects whether the FGS notification is shown. -->

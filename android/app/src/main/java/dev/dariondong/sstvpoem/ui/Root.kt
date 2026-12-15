@@ -50,10 +50,10 @@ import dev.dariondong.sstvpoem.core.SettingsStore
 import dev.dariondong.sstvpoem.core.TransmitController
 
 /**
- * The app root. Keeps the three top-level states (tab, open archive plate,
- * keep-screen-on) and the fixed white masthead + four-index tab bar. Every
- * page is a sibling in the same column; the archive detail is a full-screen
- * replacement with its own back handling.
+ * The app root. Keeps the top-level states (tab, open archive plate, About
+ * page, keep-screen-on) and the fixed white masthead + four-index tab bar.
+ * Every tab is a sibling in the same column; archive detail and About are
+ * full-screen replacements with their own back handling.
  */
 @Composable
 fun SstvPoemRoot() {
@@ -65,6 +65,7 @@ fun SstvPoemRoot() {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     val detail = detailId?.let { id -> items.firstOrNull { it.id == id } }
 
     // Keep the display awake while actually listening or playing encoded audio.
@@ -89,7 +90,7 @@ fun SstvPoemRoot() {
         }
     }
 
-    BackHandler(enabled = detailId == null && tab != 0) {
+    BackHandler(enabled = detailId == null && !aboutOpen && tab != 0) {
         tab = 0
     }
 
@@ -115,6 +116,11 @@ fun SstvPoemRoot() {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                } else if (aboutOpen) {
+                    AboutScreen(
+                        onBack = { aboutOpen = false },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
                         Masthead(onWordmarkClick = { tab = 0 })
@@ -126,7 +132,7 @@ fun SstvPoemRoot() {
                                     onOpen = { detailId = it.id },
                                     onGoReceive = { tab = 0 },
                                 )
-                                else -> SettingsScreen()
+                                else -> SettingsScreen(onOpenAbout = { aboutOpen = true })
                             }
                         }
                         TabBar(selected = tab, onSelect = { tab = it })

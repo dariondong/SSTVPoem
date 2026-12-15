@@ -1,7 +1,5 @@
 package dev.dariondong.sstvpoem.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,10 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +46,7 @@ import java.util.Locale
  * are no decorative toggles.
  */
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val items by ArchiveStore.items.collectAsStateWithLifecycle()
@@ -104,16 +100,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    fun openRepo() {
-        runCatching {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://github.com/dariondong/SSTVPoem"),
-            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            context.startActivity(intent)
-        }
-    }
-
     val effectiveInputId = if (settings.rxInputDeviceId == 0 || inputDevices.any { it.id == settings.rxInputDeviceId }) {
         settings.rxInputDeviceId
     } else {
@@ -155,24 +141,24 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 LinkRow(
                     label = "接收设备",
                     value = inputName,
-                    description = "用于守听。外接声卡、耳机或电台线路输入都在这里选择。",
+                    description = "守听输入；可选耳机、USB 声卡或线路输入。",
                     onClick = { openInputSheet() },
                 )
                 SwitchRow(
                     label = "优先使用未处理音频",
-                    description = "避开系统降噪与自动增益，适合电台音频；下次守听生效。",
+                    description = "关闭系统降噪/AGC，适合电台音频；下次守听生效。",
                     checked = settings.preferUnprocessed,
                     onCheckedChange = { SettingsStore.setPreferUnprocessed(context, it) },
                 )
                 SwitchRow(
                     label = "保持屏幕常亮",
-                    description = "守听或播放编码时不自动息屏。",
+                    description = "守听/播放时保持常亮。",
                     checked = settings.keepScreenOn,
                     onCheckedChange = { SettingsStore.setKeepScreenOn(context, it) },
                 )
                 SwitchRow(
                     label = "触感反馈",
-                    description = "开始、停止与接收完成时轻震。",
+                    description = "开始、停止和接收完成时轻震。",
                     checked = settings.haptics,
                     onCheckedChange = { SettingsStore.setHaptics(context, it) },
                 )
@@ -181,14 +167,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 LinkRow(
                     label = "音频输出设备",
                     value = outputName,
-                    description = "播放编码音频时使用；连接电台请选择耳机或 USB 声卡。下次播放生效。",
+                    description = "播放编码时使用；接电台可选耳机或 USB 声卡。下次播放生效。",
                     onClick = { openOutputSheet() },
                 )
 
                 SettingsSection("03", "接收", "RECEPTION")
                 SwitchRow(
                     label = "自动保存收到的图像",
-                    description = "接收完成后自动存入档案。关闭后，可在接收页手动保存当前图像。",
+                    description = "完成即存档；关闭后在接收页手动保存。",
                     checked = settings.autoSave,
                     onCheckedChange = { SettingsStore.setAutoSave(context, it) },
                 )
@@ -224,32 +210,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 Rule()
 
                 SettingsSection("05", "关于", "ABOUT")
-                ValueRow(label = "版本", value = BuildConfig.VERSION_NAME)
                 LinkRow(
-                    label = "源代码",
-                    value = "github.com/dariondong/SSTVPoem",
-                    description = "构建方式、协议说明与更新记录。",
+                    label = "关于 SSTVPoem",
+                    value = "版本 v${BuildConfig.VERSION_NAME}",
+                    description = "检查更新、开源许可、致谢与隐私。",
                     actionLabel = "打开",
-                    onClick = { openRepo() },
-                )
-                Spacer(Modifier.height(14.dp))
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Wash)
-                        .padding(14.dp),
-                ) {
-                    PixelLabel(cn = "说明", en = "NOTE")
-                    Spacer(Modifier.height(7.dp))
-                    Text(
-                        text = "接收与编码都在本机完成，不联网，不上传音频或图像。应用不发射射频；编码只输出标准 SSTV 音频，需要由电台完成发射。",
-                        style = PoemType.bodySmall.copy(color = Ink, lineHeight = 21.sp),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "DSP · sstv (MIT)\n字体 · Instrument Sans / Silkscreen / Fusion Pixel (OFL)\n界面 · 自有像素控件与排版",
-                    style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 17.sp),
+                    onClick = onOpenAbout,
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -390,19 +356,6 @@ private fun SwitchRow(
     }
 }
 
-@Composable
-private fun ValueRow(label: String, value: String) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = PoemType.listTitle, modifier = Modifier.weight(1f))
-            Text(value, style = PoemType.meta.copy(color = Ink), maxLines = 1)
-        }
-        Rule()
-    }
-}
 
 private fun formatStorage(bytes: Long): String {
     if (bytes <= 0L) return "0 KB"

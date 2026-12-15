@@ -145,6 +145,21 @@ fun ArchiveScreen(
                     }
                 }
             }
+            item(key = "end") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Rule()
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        PixelLabel(cn = "到底", en = "END OF ARCHIVE")
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = if (favoritesOnly) "${filtered.size} 张收藏" else "${filtered.size} 张图像",
+                            style = PoemType.tinyCaption,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
         }
     }
 }

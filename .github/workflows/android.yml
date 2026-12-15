@@ -128,40 +128,55 @@ jobs:
             echo "::warning::Android release signing secrets are not configured; falling back to debug signing."
           fi
 
-      - name: Resolve artifact name
+      - name: Resolve version
         id: version
         run: |
           set -euo pipefail
           VERSION="$(sed -n 's/^[[:space:]]*versionName *= *"\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -n1)"
-          VERSION="${VERSION:-0.1.0}"
+          VERSION="${VERSION:-0.2.0}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            NAME="SSTVPoem-${GITHUB_REF_NAME}.apk"
+            SUFFIX=""
           else
-            NAME="SSTVPoem-v${VERSION}-${GITHUB_SHA::7}.apk"
+            SUFFIX="-${GITHUB_SHA::7}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
-          echo "Building ${NAME} (versionName ${VERSION})"
+          echo "suffix=${SUFFIX}" >> "$GITHUB_OUTPUT"
+          echo "Building SSTVPoem v${VERSION} (ABI-split APKs + universal${SUFFIX})"
 
       - name: Build release APK
         working-directory: android
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Collect APK
+      - name: Collect APKs
         run: |
           set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          SUFFIX="${{ steps.version.outputs.suffix }}"
+          OUT="android/app/build/outputs/apk/release"
           mkdir -p dist
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          test -f "${APK}"
-          cp "${APK}" "dist/${{ steps.version.outputs.name }}"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            src="${OUT}/app-${abi}-release.apk"
+            test -f "${src}"
+            cp "${src}" "dist/SSTVPoem-v${VERSION}-${abi}${SUFFIX}.apk"
+          done
+          src="${OUT}/app-universal-release.apk"
+          test -f "${src}"
+          cp "${src}" "dist/SSTVPoem-v${VERSION}-universal${SUFFIX}.apk"
+          (
+            cd dist
+            for f in *.apk; do
+              sha256sum "$f" > "$f.sha256"
+            done
+            sha256sum *.apk > SHA256SUMS
+          )
           ls -l dist
-          sha256sum dist/*.apk
+          cat dist/SHA256SUMS
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: SSTVPoem-apk
-          path: dist/*.apk
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
 
@@ -169,7 +184,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: dist/*
           name: SSTVPoem ${{ github.ref_name }}
           generate_release_notes: true
           token: ${{ secrets.GITHUB_TOKEN }}
