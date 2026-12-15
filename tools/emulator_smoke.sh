@@ -94,14 +94,13 @@ if tap_by_text "播放演示信号"; then
   shot 03-receive-demo-listening.png
   sleep 5
   shot 04-receive-demo-image.png
-  # Save a snapshot while the image is still arriving, then keep receiving and
-  # save the final image as well. Both should land in the archive.
-  if tap_by_text "保存当前"; then
-    sleep 2
-    shot 04b-receive-mid-saved.png
-  else
-    echo "mid-save button not found"
-  fi
+  # The save button lives in the fixed bar at the bottom right. Tap it by
+  # coordinates instead of running UIAutomator while the image is actively
+  # decoding (dumps can stall during live frames). The screenshot above shows
+  # the bar; this saves the mid-image snapshot without interrupting reception.
+  adb shell input tap 914 2138
+  sleep 2
+  shot 04b-receive-mid-saved.png
   sleep 14
   shot 05-receive-demo-complete.png
   capture_ui screens/ui-receive-complete.xml
@@ -138,19 +137,30 @@ if tap_by_text "点按查看"; then
     sleep 2
     shot 07b-editor.png
     capture_ui screens/ui-editor.xml
-    if tap_by_text "73"; then
+    # Type into the caption field; this is the primary editing path.
+    adb shell input tap 540 1300
+    sleep 1
+    adb shell input text "73"
+    sleep 1
+    adb shell input keyevent 4
+    sleep 1
+    shot 07c-editor-text.png
+    capture_ui screens/ui-editor-text.xml
+    # Then try a quick-insert action on a settled screen.
+    if tap_by_text "CQ"; then
       sleep 1
-      shot 07c-editor-text.png
-      if tap_by_text "存为新档案"; then
-        editor_saved=1
-        sleep 3
-        shot 07d-editor-saved.png
-        capture_ui screens/ui-editor-saved.xml
-      else
-        echo "editor apply button not found"
-      fi
+      shot 07c2-editor-quick.png
+      capture_ui screens/ui-editor-quick.xml
     else
-      echo "editor quick text not found"
+      echo "editor quick CQ not found"
+    fi
+    if tap_by_text "存为新档案"; then
+      editor_saved=1
+      sleep 3
+      shot 07d-editor-saved.png
+      capture_ui screens/ui-editor-saved.xml
+    else
+      echo "editor apply button not found"
     fi
   else
     echo "editor entry not found"
