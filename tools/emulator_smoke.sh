@@ -252,7 +252,40 @@ sleep 3
 shot 08-encode.png
 capture_ui screens/ui-encode.xml
 
-# TX: start playback, capture progress, stop, then try the WAV share path.
+# Encoder presets: save the current config, switch framing, save a second
+# preset, then load the first one. This proves multiple remembered configs.
+if tap_by_text "存为预设" || tap_by_text "管理预设"; then
+  sleep 2
+  shot 08b-preset-sheet.png
+  capture_ui screens/ui-preset-sheet.xml
+  if tap_by_text "保存当前配置"; then
+    sleep 2
+    shot 08c-preset-saved.png
+    capture_ui screens/ui-preset-saved.xml
+  else
+    echo "preset save button not found"
+  fi
+  if tap_by_text "裁切"; then
+    sleep 2
+  fi
+  if tap_by_text "管理预设"; then
+    sleep 2
+    if tap_by_text "保存当前配置"; then
+      sleep 2
+      shot 08d-preset-two.png
+      capture_ui screens/ui-preset-two.xml
+    fi
+  fi
+  if tap_by_text "预设 1"; then
+    sleep 2
+    shot 08e-preset-loaded.png
+    capture_ui screens/ui-preset-loaded.xml
+  fi
+else
+  echo "preset entry not found"
+fi
+
+# TX: start playback, capture progress, stop, then try the WAV save/share paths.
 if tap_by_text "播放编码音频"; then
   sleep 3
   shot 12-encode-playing.png
@@ -267,14 +300,23 @@ else
   echo "play button not found by text"
 fi
 sleep 1
-if tap_by_text "导出 WAV"; then
+if tap_by_text "保存 WAV"; then
+  sleep 5
+  shot 15a-wav-saved.png
+  capture_ui screens/ui-wav-saved.xml
+  adb shell ls -l /sdcard/Download/SSTVPoem > screens/wav-dir.txt 2>&1 || true
+else
+  echo "save WAV not found by text"
+fi
+sleep 1
+if tap_by_text "分享 WAV"; then
   sleep 4
   shot 15-export-share.png
   capture_ui screens/ui-export-share.xml
   adb shell input keyevent 4
   sleep 2
 else
-  echo "export WAV not found by text"
+  echo "share WAV not found by text"
 fi
 
 # 04 Settings + scroll down.

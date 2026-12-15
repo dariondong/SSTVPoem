@@ -73,6 +73,18 @@ data class AppSettings(
     val autoRecord: Boolean = true,
     val keepScreenOn: Boolean = true,
     val haptics: Boolean = true,
+    val encodeModeId: Int = 6,
+    val encodeUseFit: Boolean = true,
+    val encodePresets: List<EncodePreset> = emptyList(),
+)
+
+/** A saved encoder configuration: mode + framing + audio output. */
+data class EncodePreset(
+    val id: String,
+    val name: String,
+    val modeId: Int,
+    val useFit: Boolean,
+    val outputDeviceId: Int = 0,
 )
 
 data class AudioDeviceOption(

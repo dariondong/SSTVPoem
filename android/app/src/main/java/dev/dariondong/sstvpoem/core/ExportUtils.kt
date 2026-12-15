@@ -59,6 +59,43 @@ object ExportUtils {
         }
     }
 
+    /**
+     * Copies an exported WAV into the public Downloads collection under
+     * `Download/SSTVPoem`. Returns the human-readable relative path on success.
+     * Uses MediaStore, so no storage permission is required on API 29+.
+     */
+    fun saveWavToDownloads(context: Context, file: File): String? {
+        if (!file.isFile) return null
+        val app = context.applicationContext
+        val name = file.name.ifBlank { "sstv_export.wav" }
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/$GALLERY_ALBUM"
+        val resolver = app.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+            put(MediaStore.Downloads.RELATIVE_PATH, folder)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri: Uri = try {
+            resolver.insert(collection, values)
+        } catch (t: Throwable) {
+            null
+        } ?: return null
+        return try {
+            resolver.openOutputStream(uri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+                out.flush()
+            } ?: throw IllegalStateException("无法写入下载目录")
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            "$folder/$name"
+        } catch (t: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            null
+        }
+    }
+
     /** Opens the system share sheet for an archived PNG. */
     fun shareImage(context: Context, item: ArchiveItem) {
         val app = context.applicationContext

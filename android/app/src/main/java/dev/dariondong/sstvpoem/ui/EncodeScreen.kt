@@ -6,7 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.AudioDevices
 import dev.dariondong.sstvpoem.core.AudioDeviceOption
+import dev.dariondong.sstvpoem.core.EncodePreset
 import dev.dariondong.sstvpoem.core.ExportUtils
 import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.SettingsStore
@@ -70,8 +74,8 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
-    var selectedModeId by rememberSaveable { mutableIntStateOf(6) }
-    var useFit by rememberSaveable { mutableStateOf(true) }
+    var selectedModeId by rememberSaveable { mutableIntStateOf(settings.encodeModeId) }
+    var useFit by rememberSaveable { mutableStateOf(settings.encodeUseFit) }
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var sourceLabel by remember { mutableStateOf("") }
     var editorSource by remember { mutableStateOf<Bitmap?>(null) }
@@ -80,6 +84,8 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     var notice by remember { mutableStateOf<String?>(null) }
     var showModeSheet by rememberSaveable { mutableStateOf(false) }
     var showOutputSheet by remember { mutableStateOf(false) }
+    var showPresetSheet by remember { mutableStateOf(false) }
+    var presetName by remember { mutableStateOf("") }
     var outputDevices by remember { mutableStateOf<List<AudioDeviceOption>>(emptyList()) }
     var exporting by remember { mutableStateOf(false) }
 
@@ -212,6 +218,28 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    fun saveWav() {
+        val image = prepared ?: return
+        if (exporting || tx.playing) return
+        exporting = true
+        notice = null
+        coroutineScope.launch {
+            val file = runCatching { TransmitController.exportWav(context, mode.id, image.argb) }.getOrNull()
+            val savedPath = if (file != null) {
+                withContext(Dispatchers.IO) { ExportUtils.saveWavToDownloads(context, file) }
+            } else {
+                null
+            }
+            exporting = false
+            if (savedPath != null) {
+                notice = "WAV 已保存到 $savedPath"
+                hapticTap()
+            } else {
+                notice = "保存 WAV 失败，请重试。"
+            }
+        }
+    }
+
     fun openOutputSheet() {
         stopPlaybackIfNeeded()
         coroutineScope.launch {
@@ -228,6 +256,64 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         0
     }
     val outputName = outputDevices.firstOrNull { it.id == effectiveOutputId }?.name ?: "系统默认"
+    val encodePresets = settings.encodePresets
+    val activePreset = encodePresets.firstOrNull {
+        it.modeId == selectedModeId && it.useFit == useFit && it.outputDeviceId == effectiveOutputId
+    }
+
+    fun presetOutputLabel(id: Int): String =
+        if (id == 0) "系统默认" else outputDevices.firstOrNull { it.id == id }?.name ?: "系统默认"
+
+    fun openPresetSheet() {
+        stopPlaybackIfNeeded()
+        presetName = nextPresetName(settings.encodePresets)
+        notice = null
+        showPresetSheet = true
+    }
+
+    fun applyPreset(preset: EncodePreset) {
+        stopPlaybackIfNeeded()
+        selectedModeId = preset.modeId
+        SettingsStore.setEncodeModeId(context, preset.modeId)
+        useFit = preset.useFit
+        SettingsStore.setEncodeUseFit(context, preset.useFit)
+        SettingsStore.setTxOutputDevice(context, preset.outputDeviceId)
+        showPresetSheet = false
+        notice = "已载入预设：${preset.name}"
+        hapticTap()
+    }
+
+    fun savePreset() {
+        val trimmed = presetName.trim().take(24)
+        if (trimmed.isEmpty()) return
+        val existing = settings.encodePresets.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+        if (existing == null && settings.encodePresets.size >= 20) {
+            notice = "最多保存 20 套预设，请先删除旧预设。"
+            return
+        }
+        val fresh = EncodePreset(
+            id = existing?.id ?: System.currentTimeMillis().toString(),
+            name = trimmed,
+            modeId = selectedModeId,
+            useFit = useFit,
+            outputDeviceId = effectiveOutputId,
+        )
+        val next = if (existing != null) {
+            settings.encodePresets.map { if (it.id == existing.id) fresh else it }
+        } else {
+            settings.encodePresets + fresh
+        }
+        SettingsStore.setEncodePresets(context, next)
+        notice = if (existing != null) "已更新预设：$trimmed" else "已保存预设：$trimmed"
+        showPresetSheet = false
+        hapticTap()
+    }
+
+    fun deletePreset(preset: EncodePreset) {
+        SettingsStore.setEncodePresets(context, settings.encodePresets.filterNot { it.id == preset.id })
+        notice = "已删除预设：${preset.name}"
+        hapticTap()
+    }
     val preparing = sourceBitmap != null && prepared == null && !loadingSource
     val showProgress = tx.playing || (tx.progress > 0f && tx.totalMs > 0L)
     val estimatedWavMb = withContextlessFormat(
@@ -254,6 +340,42 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     PixelLabel(en = "SECONDS")
                 },
             )
+
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PixelLabel(cn = "预设", en = "PRESETS")
+                    Spacer(Modifier.weight(1f))
+                    TextAction(
+                        text = if (encodePresets.isEmpty()) "存为预设" else "管理预设",
+                        onClick = { openPresetSheet() },
+                        underlined = true,
+                    )
+                }
+                if (encodePresets.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        encodePresets.forEach { preset ->
+                            PresetChip(preset.name, selected = preset.id == activePreset?.id) {
+                                applyPreset(preset)
+                            }
+                        }
+                        PresetChip("+ 存为预设", selected = false) { openPresetSheet() }
+                    }
+                } else {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "保存当前模式、构图与输出；下次一键切回。",
+                        style = PoemType.meta.copy(fontSize = 11.sp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Rule()
+            }
 
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(12.dp))
@@ -377,6 +499,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                             if (!useFit) {
                                 stopPlaybackIfNeeded()
                                 useFit = true
+                                SettingsStore.setEncodeUseFit(context, true)
                             }
                         },
                     )
@@ -388,6 +511,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                             if (useFit) {
                                 stopPlaybackIfNeeded()
                                 useFit = false
+                                SettingsStore.setEncodeUseFit(context, false)
                             }
                         },
                     )
@@ -480,14 +604,21 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextAction(
-                        text = if (exporting) "正在生成 WAV…" else "导出 WAV",
+                        text = if (exporting) "正在生成 WAV…" else "保存 WAV",
+                        onClick = { saveWav() },
+                        underlined = true,
+                        enabled = !exporting && prepared != null && !tx.playing,
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    TextAction(
+                        text = "分享 WAV",
                         onClick = { exportWav() },
                         underlined = true,
                         enabled = !exporting && prepared != null && !tx.playing,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = "~ $estimatedWavMb MB · 不发射射频",
+                        text = "~ $estimatedWavMb MB",
                         style = PoemType.meta.copy(fontSize = 11.sp),
                     )
                 }
@@ -515,12 +646,89 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 onSelect = { id ->
                     stopPlaybackIfNeeded()
                     selectedModeId = id
+                    SettingsStore.setEncodeModeId(context, id)
                     showModeSheet = false
                     notice = null
                     hapticTap()
                 },
                 onDismiss = { showModeSheet = false },
             )
+        }
+
+        if (showPresetSheet) {
+            PoemBottomSheet(
+                title = "编码预设",
+                cnLabel = "预设",
+                enLabel = "PRESETS",
+                onDismiss = { showPresetSheet = false },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Text("保存当前配置", style = PoemType.action)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${mode.name} · ${if (useFit) "留边" else "裁切"} · $outputName",
+                        style = PoemType.meta.copy(fontSize = 11.sp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    UnderlineField(
+                        label = "名称",
+                        value = presetName,
+                        onValueChange = { if (it.length <= 24) presetName = it },
+                        placeholder = "如 卫星过境 Robot36",
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryAction(
+                        text = "保存当前配置",
+                        caption = "SAVE PRESET",
+                        active = false,
+                        enabled = presetName.isNotBlank(),
+                        onClick = { savePreset() },
+                    )
+                    if (encodePresets.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Rule()
+                        Spacer(Modifier.height(8.dp))
+                        PixelLabel(cn = "已保存", en = "SAVED")
+                        Spacer(Modifier.height(4.dp))
+                        encodePresets.forEach { preset ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = preset.name + if (preset.id == activePreset?.id) " · 当前" else "",
+                                        style = PoemType.listTitle,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${ModeCatalog.name(preset.modeId)} · ${if (preset.useFit) "留边" else "裁切"} · ${presetOutputLabel(preset.outputDeviceId)}",
+                                        style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                TextAction(text = "载入", onClick = { applyPreset(preset) }, underlined = true)
+                                Spacer(Modifier.width(10.dp))
+                                TextAction(text = "删除", onClick = { deletePreset(preset) }, color = Signal)
+                            }
+                            Rule()
+                        }
+                    } else {
+                        Spacer(Modifier.height(10.dp))
+                        Text("还没有保存的预设。", style = PoemType.meta)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
         }
 
         if (showOutputSheet) {
@@ -562,3 +770,30 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
 /** Small pure helper kept outside composition for readability. */
 private fun withContextlessFormat(value: Double): String =
     String.format(Locale.US, "%.1f", value)
+
+
+@Composable
+private fun PresetChip(text: String, selected: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(34.dp)
+            .background(if (selected) Ink else Paper)
+            .then(if (selected) Modifier else Modifier.border(1.dp, Rule))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = PoemType.action.copy(color = if (selected) Paper else Ink, fontSize = 12.sp, lineHeight = 16.sp),
+            maxLines = 1,
+        )
+    }
+}
+
+private fun nextPresetName(presets: List<EncodePreset>): String {
+    val names = presets.map { it.name }.toSet()
+    var index = 1
+    while ("预设 $index" in names) index++
+    return "预设 $index"
+}
