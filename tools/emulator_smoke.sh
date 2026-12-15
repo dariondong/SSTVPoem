@@ -120,9 +120,27 @@ adb shell input swipe 540 1800 540 900 400
 sleep 1
 shot 10-settings-lower.png
 
-# Back to 01, open the mode sheet.
+# Back to 01: exercise the real microphone path (permission was pre-granted,
+# foreground service should start) then stop it. With -noaudio the emulator
+# may not provide a usable capture device; this is reported as a UI error, not
+# a crash, and is visible in the screenshots/logcat.
 adb shell input tap 135 2280
 sleep 2
+if tap_by_text "开始守听"; then
+  sleep 3
+  shot 16-mic-listen.png
+  capture_ui screens/ui-mic-listen.xml
+  adb shell dumpsys activity services dev.dariondong.sstvpoem > screens/dumpsys-service.txt 2>&1 || true
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -A 6 -i sstvpoem > screens/notification.txt || true
+  if tap_by_text "停止守听"; then
+    sleep 2
+    shot 17-mic-stopped.png
+  fi
+else
+  echo "start-listening button not found by text"
+fi
+
+# Open the mode sheet on the receive page.
 if tap_by_text "更换"; then
   sleep 2
   shot 11-mode-sheet.png

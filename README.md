@@ -31,15 +31,21 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Receive idle](docs/screenshots/receive.png) | ![Receive decoding](docs/screenshots/receive-live.png) | ![Receive complete](docs/screenshots/receive-complete.png) |
 
-| 编码 | 档案 | 档案详情 |
+| 编码 | 编码 · 播放 | 档案 |
 |---|---|---|
-| ![Encode](docs/screenshots/encode.png) | ![Archive](docs/screenshots/archive.png) | ![Archive detail](docs/screenshots/detail.png) |
+| ![Encode](docs/screenshots/encode.png) | ![Encode playing](docs/screenshots/encode-playing.png) | ![Archive](docs/screenshots/archive.png) |
 
-| 设置 | 模式选择 | 频谱与读数 |
+| 档案详情 | 设置 | 模式选择 |
 |---|---|---|
-| ![Settings](docs/screenshots/settings.png) | ![Mode sheet](docs/screenshots/mode-sheet.png) | ![Receive scrolled](docs/screenshots/receive-scrolled.png) |
+| ![Archive detail](docs/screenshots/detail.png) | ![Settings](docs/screenshots/settings.png) | ![Mode sheet](docs/screenshots/mode-sheet.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化。emoji 与系统状态栏属于模拟器。
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏属于模拟器。更多流程截图（页脚、设置下半部、麦克风守听等）在 [`docs/screenshots`](docs/screenshots)。
+
+<p align="center">
+  <img src="assets/test_card@3x.png" alt="SSTVPoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
+  <br>
+  <sub>内置测试卡 <code>assets/test_card.png</code>（320×240；截图是 3× 最近邻放大）</sub>
+</p>
 
 ## 功能
 
@@ -208,7 +214,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、release APK、校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 release APK，实际启动并完成“拖到演示 → 解码完成 → 档案 → 详情 → 编码 → 设置 → 模式弹层”的冒烟流程，截图保存在 Actions artifact。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 release APK，实际启动并完成“演示解码完成 → 档案 → 详情 → 编码播放/停止 → 导出 WAV → 设置 → 麦克风守听启停 → 模式弹层”的冒烟流程，截图与 logcat 保存在 Actions artifact。模拟器没有真实射频信号，因此 VIS 逐模式接收由 Rust 端到端测试覆盖；麦克风采集路径在模拟器上只验证启动/停止与异常展示。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 
 ## 已知限制
