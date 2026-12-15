@@ -198,7 +198,7 @@ data class ArchiveItem(
     val callsign: String,
     val frequencyMhz: String,
     val notes: String,
-    val source: String,                 // "RX", "DEMO" or "REPLAY"
+    val source: String,                 // "RX", "DEMO", "REPLAY" or "FILE"
 )
 data class RecordingItem(
     val fileName: String, val file: File,
@@ -332,10 +332,10 @@ object ExportUtils {
 - UI screens may be split later: Lead keeps `Theme.kt`, `Components.kt`, `ReceiveScreen.kt`, `EncodeScreen.kt`, `Root.kt`; a UI teammate may take `ArchiveScreen.kt`, `ArchiveDetailScreen.kt`, `SettingsScreen.kt`, `ModeSheets.kt`. Wait for Lead's go-ahead before editing `ui/`.
 - Git: Lead only. Teammates do not commit/push. Keep messages short, report files changed, commands run, and blockers.
 
-## Verification targets for v0.1.0
+## Verification targets for v0.2.x
 
 1. Rust core: fmt, clippy, tests pass; e2e encode→decode for Robot 36 and PD-120 via JNI layer-equivalent calls.
 2. CI: green Android release build; APK installable and signed; release asset available.
-3. App smoke test (device or emulator if possible): first launch, permission flow, start listening, demo signal decodes Robot 36 and lands in archive, mode sheet works, manual mode, encode test card → TX audio plays, export WAV, archive detail edit/star/save/share/delete, settings persistence, input/output device sheets, TX/RX exclusion, no crash on rotation/background/notification stop.
+3. App smoke test (device or emulator if possible): first launch, permission flow, start listening, demo signal decodes Robot 36 and can be manually saved, mode sheet works, manual mode, encode test card → TX audio plays, export WAV, archive detail edit/star/save/share/delete, recordings fast decode (DONE/100%), 2× replay, About update check/fallback, self-update from the previous release, settings persistence, input/output device sheets, TX/RX exclusion, no crash on rotation/background/notification stop.
 4. Visual QA against `docs/DESIGN.md`: white Swiss layout, no AI clichés, no clipped Chinese/English, no Material default widgets glaring through.
 5. README with real screenshots if a device is available, build instructions, honest limitations, credits/license.

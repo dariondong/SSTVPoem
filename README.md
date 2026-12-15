@@ -16,9 +16,9 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 
 | | |
 |---|---|
-| **接收 / Receive** | 麦克风或音频线接入电台，本机实时解码；VIS 自动识别；18 种模式；逐行预览；实时瀑布与波形；信号电平/信噪比读数；完成后可手动保存图像（也可自动存档）；默认自动录音，可在档案里回放重解码。 |
+| **接收 / Receive** | 麦克风或音频线接入电台，本机实时解码；VIS 自动识别；18 种模式；逐行预览；实时瀑布与波形；信号电平/信噪比读数；完成后可手动保存图像（也可自动存档）；默认自动录音，可在档案里回放或快速解码；也支持导入本机 WAV 全速解码。 |
 | **编码 / Encode** | 相册或内置测试卡 → 标准 SSTV 音频；18 种模式；留边/裁切构图；实时播放；导出 WAV。音频输出接到电台 MIC，由电台完成发射。 |
-| **档案 / Archive** | 图像与录音两类：图像带元数据、收藏、呼号、频率、备注、保存到相册、分享；录音可回放重解码。 |
+| **档案 / Archive** | 图像与录音两类：图像带元数据、收藏、呼号、频率、备注、保存到相册、分享；录音可快速解码 / 2× 回放，也可导入本机 WAV。 |
 | **更新 / Update** | 应用内检查 GitHub Release，按本机 ABI 选择 APK，校验 SHA-256 后交给系统安装器。 |
 | **设计 / Design** | 白底瑞士网格 + 像素排版；Instrument Sans（正文）+ Silkscreen / Fusion Pixel（展示与标签）；所有控件和图标为自绘。 |
 
@@ -28,7 +28,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 
 实际运行在 Android 15 模拟器上的截图（由仓库里的 `Emulator smoke` 工作流生成）：
 
-| 接收 · 待机 | 接收 · 解码 | 接收 · 完成 |
+| 接收 · 待机 | 接收 · 解码 | 接收 · 完成（底部保存条） |
 |---|---|---|
 | ![Receive idle](docs/screenshots/receive.png) | ![Receive decoding](docs/screenshots/receive-live.png) | ![Receive complete](docs/screenshots/receive-complete.png) |
 
@@ -36,11 +36,15 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Encode](docs/screenshots/encode.png) | ![Encode playing](docs/screenshots/encode-playing.png) | ![Archive](docs/screenshots/archive.png) |
 
-| 档案详情 | 设置 | 模式选择 |
+| 档案详情 | 档案 · 录音 | 音频快速解码 |
 |---|---|---|
-| ![Archive detail](docs/screenshots/detail.png) | ![Settings](docs/screenshots/settings.png) | ![Mode sheet](docs/screenshots/mode-sheet.png) |
+| ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Fast decode](docs/screenshots/fast-decode.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。更多流程截图（页脚与演示入口、麦克风守听、WAV 分享、设置下半部等）在 [`docs/screenshots`](docs/screenshots)。
+| 设置 | 关于 · 应用内更新 | 模式选择 |
+|---|---|---|
+| ![Settings](docs/screenshots/settings.png) | ![About and update](docs/screenshots/about.png) | ![Mode sheet](docs/screenshots/mode-sheet.png) |
+
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证。更多流程截图（录音 2× 回放、麦克风守听、WAV 分享、设置下半部等）在 [`docs/screenshots`](docs/screenshots)。
 
 <p align="center">
   <img src="assets/test_card@3x.png" alt="SSTVPoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
@@ -244,7 +248,9 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装最新 CI APK，实际启动并完成“演示解码完成 → 档案 → 详情 → 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 模式弹层”的冒烟流程；截图与 logcat 保存在 Actions artifact。已确认：演示在 2× 下解码并自动存档；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；全程无崩溃。模拟器没有真实射频信号，因此逐模式 VIS 接收由 Rust 端到端测试覆盖；相册选图、设备选择、备注编辑、保存到相册等细节路径由代码/构建覆盖，未逐一自动化点击。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码完成 → 手动保存 → 档案 → 详情 → 档案·录音（快速解码 + 2× 回放）→ 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 模式弹层 → 关于页更新检查”。在 v0.2.1 候选包上已确认：演示以 2× 解码并可由底部保存条手动写入档案；自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
+- 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。
+- 验证边界：系统文件选择器（DocumentsUI）导入本机 WAV 的路径没有在模拟器里自动点击；它复用的快速解码管线已用录音验证，导入复制与 PCM WAV 校验由构建覆盖，建议真机手动试一次。相册选图、设备选择、备注编辑、保存到相册等细节路径同样由代码/构建覆盖。模拟器没有真实射频信号，逐模式 VIS 接收由 Rust 端到端测试覆盖。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 
 ## 已知限制

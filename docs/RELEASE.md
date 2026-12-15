@@ -57,18 +57,19 @@ fork builds as updates to the official app.
 2. Push commits to `main`; wait for `Android CI` to be green.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it now exercises
    manual save, the recordings fast decode + 2× replay, and the About
-   auto-update check (including a local WAV import via the receive page only when
-   the picker is driven manually; the recording fast-decode path is automated).
+   auto-update check. The recording fast-decode path is automated; the system
+   DocumentsUI picker for importing a local WAV is not auto-clicked (drive it
+   once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
    README if needed, and commit.
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 6. Confirm the GitHub Release has four APK assets, each with `.sha256`, plus
    `SHA256SUMS`; verify signatures and the certificate fingerprint above.
 7. For the update path: install the previous release on the emulator, then run
-   `Emulator smoke` with `release_tag=<previous tag>` after the new release is
-   published and confirm About → download → verify → system installer. At
-   minimum verify the release asset selection and SHA-256 against the published
-   files.
+   `Emulator smoke` with `release_tag=<previous tag>` and `update_test=true`
+   after the new release is published; confirm About → download → SHA-256 →
+   system installer → `versionName` changes to the new release. This was
+   verified for v0.2.0 → v0.2.1 (installed `versionName=0.2.1`).
 
 ## QA workflow
 
