@@ -49,6 +49,8 @@ object ReceiverController {
     private const val DEMO_ASSET = "demo_robot36.wav"
     private const val DEMO_SPEED_FACTOR = 2
     private const val DEMO_COMPLETION_GRACE_MS = 2500L
+    private const val FAST_COMPLETION_GRACE_MS = 6000L
+    private const val FAST_DRAIN_TIMEOUT_MS = 4000L
     private const val DEMO_SILENCE_TAIL_MS = 1800L
     private const val SPECTRUM_BINS = 128
     private const val WAVEFORM_POINTS = 96
@@ -793,8 +795,34 @@ object ReceiverController {
             }
             if (!session.running) return
 
-            // Feed a short silence tail at the same 2x pace (or immediately for
-            // fast decode). A completed image
+            if (session.fast) {
+                // The native squelch watches raw input, not decoder position.
+                // Enqueueing the silence tail at full speed while the decoder is
+                // still catching up makes the squelch close the image as PARTIAL
+                // before the final ImageEnd. Let the decoder reach the last real
+                // row first; the paced tail below then only flushes the final row
+                // and the completion event.
+                val drainDeadline = System.nanoTime() + FAST_DRAIN_TIMEOUT_MS * 1_000_000L
+                while (session.running && session.completedObservedSeq <= 0L && System.nanoTime() < drainDeadline) {
+                    val snapshot = _state.value
+                    if (snapshot.completedSeq > 0L ||
+                        snapshot.phase == RxPhase.COMPLETE ||
+                        snapshot.phase == RxPhase.INCOMPLETE ||
+                        snapshot.progress >= 0.999f
+                    ) {
+                        break
+                    }
+                    try {
+                        Thread.sleep(10)
+                    } catch (e: InterruptedException) {
+                        break
+                    }
+                }
+            }
+            if (!session.running) return
+
+            // Feed a short silence tail at the same 2x pace (including fast
+            // decode, after the drain wait). A completed image
             // ignores it; a truncated stream closes as "incomplete" after the
             // receiver's ~1.5 s low-signal detector, so the demo always ends with
             // an ImageEnd (and its auto-save) instead of stopping on a partial
@@ -821,14 +849,15 @@ object ReceiverController {
                     return
                 }
                 silenceIndex++
-                if (!session.fast && !sleepUntil(silenceStart + silenceIndex * periodNanos, session)) break
+                if (!sleepUntil(silenceStart + silenceIndex * periodNanos, session)) break
             }
             if (!session.running) return
 
             // The decoder emits ImageEnd for the final samples as they are fed;
             // keep polling for a short grace period so the completed image and its
             // auto-save are not lost when the capture thread tears the handle down.
-            val deadline = System.nanoTime() + DEMO_COMPLETION_GRACE_MS * 1_000_000L
+            val graceMs = if (session.fast) FAST_COMPLETION_GRACE_MS else DEMO_COMPLETION_GRACE_MS
+            val deadline = System.nanoTime() + graceMs * 1_000_000L
             while (session.running && session.completedObservedSeq <= 0L && System.nanoTime() < deadline) {
                 try {
                     Thread.sleep(20)
