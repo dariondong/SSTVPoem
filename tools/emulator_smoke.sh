@@ -137,30 +137,64 @@ if tap_by_text "点按查看"; then
     sleep 2
     shot 07b-editor.png
     capture_ui screens/ui-editor.xml
-    # Type into the caption field; this is the primary editing path.
-    adb shell input tap 540 1300
-    sleep 1
-    adb shell input text "73"
-    sleep 1
-    adb shell input keyevent 4
-    sleep 1
-    shot 07c-editor-text.png
-    capture_ui screens/ui-editor-text.xml
-    # Then try a quick-insert action on a settled screen.
-    if tap_by_text "CQ"; then
+    # Free canvas: add a text layer, type into it, then drag it on the preview.
+    if tap_by_text "+ 文字"; then
+      sleep 2
+      shot 07b1-editor-text-layer.png
+      if tap_by_text "输入文字"; then
+        sleep 1
+        adb shell input text "73"
+        sleep 1
+        adb shell input keyevent 4
+        sleep 1
+      fi
+      shot 07c-editor-text.png
+      capture_ui screens/ui-editor-text.xml
+      # Direct manipulation: drag the text layer from the image centre.
+      adb shell input swipe 540 716 380 860 600
       sleep 1
-      shot 07c2-editor-quick.png
-      capture_ui screens/ui-editor-quick.xml
+      shot 07c2-editor-text-drag.png
+      capture_ui screens/ui-editor-drag.xml
+      # Draw an arrow.
+      if tap_by_text "箭头"; then
+        sleep 1
+        adb shell input swipe 300 800 760 560 500
+        sleep 2
+        shot 07c3-editor-arrow.png
+        capture_ui screens/ui-editor-arrow.xml
+      else
+        echo "editor arrow tool not found"
+      fi
+      # Draw a rectangle.
+      if tap_by_text "方框"; then
+        sleep 1
+        adb shell input swipe 260 500 700 900 500
+        sleep 2
+        shot 07c4-editor-box.png
+        capture_ui screens/ui-editor-box.xml
+      else
+        echo "editor box tool not found"
+      fi
+      # Freehand brush.
+      if tap_by_text "画笔"; then
+        sleep 1
+        adb shell input swipe 250 850 760 650 700
+        sleep 2
+        shot 07c5-editor-brush.png
+        capture_ui screens/ui-editor-brush.xml
+      else
+        echo "editor brush tool not found"
+      fi
+      if tap_by_text "存为新档案"; then
+        editor_saved=1
+        sleep 3
+        shot 07d-editor-saved.png
+        capture_ui screens/ui-editor-saved.xml
+      else
+        echo "editor apply button not found"
+      fi
     else
-      echo "editor quick CQ not found"
-    fi
-    if tap_by_text "存为新档案"; then
-      editor_saved=1
-      sleep 3
-      shot 07d-editor-saved.png
-      capture_ui screens/ui-editor-saved.xml
-    else
-      echo "editor apply button not found"
+      echo "editor add-text tool not found"
     fi
   else
     echo "editor entry not found"
