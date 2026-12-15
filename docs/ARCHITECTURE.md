@@ -1,0 +1,297 @@
+# SSTVPoem — Architecture & Shared Contract
+
+This file is the contract between the Rust core, the Android infrastructure and the Compose UI. Keep code and this document in sync; if a contract field has to change, tell the Lead before changing it.
+
+## What the app is
+
+SSTVPoem is an Android **receiver and encoder** for analog slow-scan television. The Rust core decodes standard SSTV audio into images using VIS headers and per-mode sync/timing, and encodes images into standard SSTV audio (for playback into a radio's microphone input, or WAV export). The app does **not** transmit RF; the radio does.
+
+- UI language: Chinese, with small English technical labels.
+- Design: Swiss International Style, white paper + ink + signal red. See `docs/DESIGN.md`.
+- Target: Android 10+ (minSdk 29), compile/target SDK 35, arm64-v8a + armeabi-v7a + x86_64.
+
+## Repository layout
+
+```
+docs/                         design + this contract
+rust/                         Rust DSP core (crate sstvpoem-core, cdylib + rlib)
+android/                      Gradle project (single :app module)
+  app/src/main/java/dev/dariondong/sstvpoem/
+    MainActivity.kt           Lead
+    SstvPoemApp.kt            android-core
+    core/                     android-core (JNI bridge, controllers, service, store, audio, export)
+    ui/                       Lead (+ UI teammate later)
+  app/src/main/assets/        demo_robot36.wav, test_card.png (Lead/DSP)
+  app/src/main/res/           scaffold + resources
+.github/workflows/            CI & release
+tools/                        demo/test-card generation scripts
+```
+
+**Do not run git commits or pushes from teammates.** The Lead commits and pushes. Work in the shared working tree; keep your writes inside your scope. Don't edit files owned by another member without messaging first.
+
+## Rust core
+
+- Crate: `sstvpoem-core`, lib name `sstvpoem_core`, crate types `cdylib`, `rlib`. JNI functions are exported from this cdylib; Android loads `libsstvpoem_core.so`.
+- Decoding/encoding DSP uses the MIT-licensed `sstv` crate `0.1.1` (streaming `Decoder`/`Events`, `Encoder` + `Synthesizer`). It implements the Dayton/N7CXI mode timings and VIS detection, and is tested against off-air ISS recordings. This is deliberate: do not hand-roll VIS/sync ahead of it. Add value around it: threads, buffers, telemetry, spectrum, streaming JNI, tests.
+- Other deps: `jni` 0.21, `rustfft` 6, `serde_json` (or hand-written JSON), std. MIT-compatible only. No C/NDK-heavy deps.
+- No panics may cross FFI. Use `catch_unwind`; return 0 / -1 / error JSON.
+- Sample format: **mono i16 PCM**, nominal 48 000 Hz. Decoder supports 44.1 kHz fallback (pass sample rate to create).
+- Mode ids (`0..=18`), same order as `sstv::Mode::ALL`:
+
+| id | name | VIS (7-bit) | W×H | sec | family |
+|---|---|---|---|---|---|
+| 0 | Auto detect | — | — | — | auto |
+| 1 | Scottie 1 | 60 | 320×256 | 110 | Scottie |
+| 2 | Scottie 2 | 56 | 320×256 | 71 | Scottie |
+| 3 | Scottie DX | 76 | 320×256 | 269 | Scottie |
+| 4 | Martin 1 | 44 | 320×256 | 114 | Martin |
+| 5 | Martin 2 | 40 | 320×256 | 58 | Martin |
+| 6 | Robot 36 | 8 | 320×240 | 36 | Robot |
+| 7 | Robot 72 | 12 | 320×240 | 72 | Robot |
+| 8 | Wrasse SC2-180 | 55 | 320×256 | 182 | Wrasse |
+| 9 | Pasokon P3 | 113 | 640×496 | 203 | Pasokon |
+| 10 | Pasokon P5 | 114 | 640×496 | 305 | Pasokon |
+| 11 | Pasokon P7 | 115 | 640×496 | 406 | Pasokon |
+| 12 | PD-50 | 93 | 320×256 | 50 | PD |
+| 13 | PD-90 | 99 | 320×256 | 90 | PD |
+| 14 | PD-120 | 95 | 640×496 | 126 | PD |
+| 15 | PD-160 | 98 | 512×400 | 161 | PD |
+| 16 | PD-180 | 96 | 640×496 | 187 | PD |
+| 17 | PD-240 | 97 | 640×496 | 248 | PD |
+| 18 | PD-290 | 94 | 800×616 | 289 | PD |
+
+(Durations are the catalog's nominal seconds; exact line-header timing may differ by a fraction of a second. Mode ids 1..18 must map 1:1 to this table on both sides of the JNI boundary. `ModeCatalog` on Android is the UI source of truth; Rust maps ids internally.)
+
+### JNI bridge
+
+Kotlin object `dev.dariondong.sstvpoem.core.SstvNative` loads `sstvpoem_core`. Native symbols must be named `Java_dev_dariondong_sstvpoem_core_SstvNative_<method>`.
+
+```kotlin
+// Receiver
+external fun createReceiver(sampleRate: Int, modeId: Int): Long          // 0 on failure
+external fun destroyReceiver(handle: Long)
+external fun setMode(handle: Long, modeId: Int)                          // restarts decode, keeps listening
+external fun feed(handle: Long, samples: ShortArray, count: Int)
+external fun status(handle: Long): String                                // JSON, never null
+external fun image(handle: Long, out: IntArray): Long                    // fill ARGB; returns imageSeq, -1 none, -2 out too small
+
+// Encoder
+external fun createEncoder(modeId: Int, width: Int, height: Int, argb: IntArray, sampleRate: Int): Long // 0 on failure
+external fun encoderInfo(handle: Long): String                           // {"modeId":..,"width":..,"height":..,"totalSamples":..,"durationMs":..}
+external fun encoderRead(handle: Long, out: ShortArray, maxSamples: Int): Int // samples written; 0 = done; <0 error
+external fun destroyEncoder(handle: Long)
+```
+
+All calls are made from background threads except possibly lifecycle destroy; each is internally synchronized/thread-safe. `feed` is called at ~50 Hz with 20 ms chunks from the capture thread. `status`/`image` are polled ~20 Hz from the controller poller. The decoder thread is decoupled through a ring/deque with a condition variable; a blocking pull iterator feeding `sstv::Decoder` is a good fit. `setMode` bumps a generation, drops queued samples, cleared image, and restarts decoder; `nativeCreate` starts in `modeId` (0 = Auto/VIS). 
+
+**`status` JSON** (all fields always present; telemetry values valid before first feed):
+
+```json
+{
+  "phase": "idle",            // "idle" | "image" | "complete" | "incomplete" | "error"
+  "auto": true,
+  "modeId": 0,                // detected/selected mode; 0 while auto has no image yet
+  "modeName": "",             // e.g. "Martin M1"; empty when unknown
+  "progress": 0.0,            // 0..1
+  "rows": 0,
+  "totalRows": 0,
+  "width": 0,
+  "height": 0,
+  "imageSeq": 0,              // increments on ImageStart, every Row, and ImageEnd
+  "completedSeq": 0,          // increments on ImageEnd (complete or not)
+  "lastComplete": false,
+  "elapsedMs": 0,             // audio time since this image's start; keeps counting while images arrive
+  "levelDb": -120.0,          // input RMS dBFS, smoothed
+  "peakDb": -120.0,           // recent peak dBFS
+  "snrDb": 0.0,               // smoothed (level - adaptive noise floor), >= 0
+  "spectrum": [0.0, ...],     // exactly 128 values, 0..1, 600..2800 Hz linear, 0=noise floor, 1=strong
+  "waveform": [0.0, ...],     // 96 values, -1..1, newest ~20 ms for the idle scope
+  "error": ""                 // human-readable error, empty if none
+}
+```
+
+Semantics:
+- On `ImageStart`: phase=`image`, width/height from event, modeId/name set, clear image to opaque white (`0xFFFFFFFF`), rows=0, progress=0, elapsedMs=0, imageSeq++.
+- On `Row`: blit row at `row.index()`; rows++; progress = rows / height clamped; imageSeq++.
+- On `ImageEnd { complete }`: phase=`complete` or `incomplete`; `lastComplete=complete`; `progress` = 1 for complete, current for incomplete; `completedSeq++`; `imageSeq++`. The image remains readable until the next ImageStart, `setMode`, or receiver destroy. Keep listening for a new VIS after completion.
+- `image()` returns the current image as ARGB ints (`0xAARRGGBB`), row-major width×height from status. Unreceived rows are white. Kotlin passes an IntArray of width*height. If no image has started, return -1 and don't write.
+- `completedSeq` must increment exactly once per ImageEnd. Kotlin uses the transition of `completedSeq` to save the finished image.
+- `elapsedMs` is derived from audio sample time; it should not depend on wall-clock sleeps. UI may display it as elapsed.
+- Spectrum/waveform/level are computed from raw samples in `feed` (not from decoder events) so they are live when idle. If decoder lags, telemetry must still be current.
+- `encoderRead`: returns 0 at end; playback and WAV export both use this. `encoderInfo.totalSamples` is the exact total from the synthesizer if feasible (otherwise derive from timings and say so). Encoder handles may be used by one playback/export thread; destroy must be safe after a stopped playback.
+- `createEncoder` inputs: `argb` is width*height row-major opaque/near-opaque ARGB; ignore alpha. width/height must equal the mode's dimensions (1..18); reject 0/invalid mode. 
+- Unit tests (host): encoder→receiver end-to-end for Robot 36 (Auto) and PD-120 (Auto, at least one high-res) with image similarity; manual mode acquisition; encoder header/VIS; telemetry fields present; no panic on invalid inputs. Use `sstv`'s own decode for extra interop tests if useful.
+
+## Demo signal and test card
+
+- `android/app/src/main/assets/demo_robot36.wav`: 48 kHz mono 16-bit WAV, Robot 36, generated from the bundled test card. The Android demo source streams its PCM at **2× real time**, without microphone permission. It uses the same receiver path. (Asset generation is Lead/DSP; backend only reads it.)
+- `android/app/src/main/assets/test_card.png`: Swiss test card (white, black masthead, red mark, callsign `CQ CQ DE SSTVPOEM`), 320×240 or larger. Used as the encoder's default test image.
+- If the demo asset is missing, the demo action surfaces a normal error in state; it must not crash.
+
+## Android: package and shared types
+
+Package `dev.dariondong.sstvpoem`. Public contract (android-core provides; UI consumes):
+
+```kotlin
+// core/ModeCatalog.kt
+data class SstvMode(val id: Int, val name: String, val visCode: Int, val width: Int, val height: Int,
+                    val seconds: Int, val family: String, val blurb: String, val featured: Boolean)
+object ModeCatalog {
+    val auto: SstvMode                  // id 0, name "Auto"
+    val all: List<SstvMode>             // 18 modes, order of the table
+    val featured: List<SstvMode>
+    fun byId(id: Int): SstvMode?
+    fun name(id: Int): String           // "Auto" / "Martin M1" / fallback
+}
+
+// core/Models.kt
+enum class RxPhase { IDLE, IMAGE, COMPLETE, INCOMPLETE }
+data class ReceivedFrame(val seq: Long, val width: Int, val height: Int, val argb: IntArray)
+data class ReceiverState(
+    val listening: Boolean = false,
+    val demo: Boolean = false,
+    val phase: RxPhase = RxPhase.IDLE,
+    val auto: Boolean = true,
+    val modeId: Int = 0,
+    val modeName: String? = null,
+    val progress: Float = 0f,
+    val rows: Int = 0, val totalRows: Int = 0,
+    val width: Int = 0, val height: Int = 0,
+    val completedSeq: Long = 0,
+    val lastComplete: Boolean = false,
+    val levelDb: Float = -120f,
+    val snrDb: Float = 0f,
+    val elapsedMs: Long = 0,
+    val error: String? = null,
+)
+data class TxState(
+    val playing: Boolean = false,
+    val modeId: Int = 0,
+    val progress: Float = 0f,
+    val elapsedMs: Long = 0,
+    val totalMs: Long = 0,
+    val error: String? = null,
+)
+data class AppSettings(
+    val rxInputDeviceId: Int = 0,       // 0 = system default
+    val txOutputDeviceId: Int = 0,      // 0 = system default
+    val preferUnprocessed: Boolean = true,
+    val autoSave: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val haptics: Boolean = true,
+)
+data class AudioDeviceOption(val id: Int, val name: String, val typeLabel: String)
+data class ArchiveItem(
+    val id: String, val fileName: String,
+    val modeId: Int, val modeName: String,
+    val createdAtEpochMs: Long,
+    val width: Int, val height: Int,
+    val durationMs: Long,
+    val complete: Boolean,
+    val snrDb: Float,
+    val favorite: Boolean,
+    val callsign: String,
+    val frequencyMhz: String,
+    val notes: String,
+    val source: String,                 // "RX" or "DEMO"
+)
+```
+
+```kotlin
+// core/ReceiverController.kt — only android-core writes native/threads
+object ReceiverController {
+    val state: StateFlow<ReceiverState>
+    val frame: StateFlow<ReceivedFrame?>   // latest image/partial image, null when none
+    fun startRx(context: Context, modeId: Int = 0) // starts foreground service; no-op if capture can't start
+    fun stopRx(context: Context)                   // stops FGS + capture
+    fun startDemo(context: Context)                // 2× demo WAV, no mic, stops RX/TX first
+    fun stopDemo(context: Context)
+    fun setMode(modeId: Int)                       // auto=0 or manual; restarts decoder; persists in state
+    internal fun beginRx(modeId: Int)              // called by ReceiverService after startForeground
+    internal fun stopCapture()                     // service/stop path
+    internal fun haltForTransmit()                 // synchronous-enough stop so TX never overlaps RX
+}
+
+// core/TransmitController.kt
+object TransmitController {
+    val state: StateFlow<TxState>
+    fun play(context: Context, modeId: Int, argb: IntArray) // stops demo/RX first; real-time 48k AudioTrack
+    fun stop()
+    suspend fun exportWav(context: Context, modeId: Int, argb: IntArray): File? // file in cacheDir/exports (share via ExportUtils)
+}
+
+// core/ArchiveStore.kt
+object ArchiveStore {
+    val items: StateFlow<List<ArchiveItem>>
+    val storageBytes: StateFlow<Long>
+    fun init(context: Context)
+    fun saveImage(context: Context, width: Int, height: Int, argb: IntArray, modeId: Int, modeName: String,
+                  complete: Boolean, durationMs: Long, snrDb: Float, source: String = "RX"): ArchiveItem?
+    fun update(context: Context, item: ArchiveItem)
+    fun delete(context: Context, item: ArchiveItem)
+    fun clear(context: Context)
+    fun file(context: Context, item: ArchiveItem): File
+}
+
+// core/SettingsStore.kt
+object SettingsStore {
+    val settings: StateFlow<AppSettings>
+    fun init(context: Context)
+    fun setRxInputDevice(context: Context, id: Int)
+    fun setTxOutputDevice(context: Context, id: Int)
+    fun setPreferUnprocessed(context: Context, enabled: Boolean)
+    fun setAutoSave(context: Context, enabled: Boolean)
+    fun setKeepScreenOn(context: Context, enabled: Boolean)
+    fun setHaptics(context: Context, enabled: Boolean)
+}
+
+// core/AudioDevices.kt
+object AudioDevices {
+    fun inputs(context: Context): List<AudioDeviceOption>  // does not include "default"
+    fun outputs(context: Context): List<AudioDeviceOption> // does not include "default"
+}
+
+// core/ExportUtils.kt
+object ExportUtils {
+    fun saveImageToGallery(context: Context, item: ArchiveItem): Boolean
+    fun shareImage(context: Context, item: ArchiveItem)
+    fun shareFile(context: Context, file: File, mimeType: String, chooserTitle: String)
+}
+```
+
+### Behavior
+
+- **RX**: mic AudioRecord (mono PCM16, try 48 kHz then 44.1 kHz fallback), source `UNPROCESSED` when available and `preferUnprocessed` else `MIC`; preferred input device from settings; read 20 ms chunks, `SstvNative.feed`; single receiver handle. A foreground service (`ReceiverService`, type `microphone`) owns the notification and keeps capture alive with the screen off. Controller singleton holds state so the UI can reconnect after recreation. Notification: small icon, "正在守听 SSTV", tap opens the app, "停止" action. On stop, fully release AudioRecord/handle. If AudioRecord or a native call fails, state gets an error, capture stops, and the service is stopped (don't leave a zombie notification).
+- **Polling**: one background poller (~20 Hz) reads `status`, parses JSON, updates `ReceiverState`, and when `imageSeq` changes reads `image` and publishes a new `ReceivedFrame`; when `completedSeq` changes and autoSave is on, saves the finished image (complete or not; record source RX/DEMO, duration from elapsedMs, snr from status, complete from lastComplete). Telemetry should update even when no image. Do not recreate native handle for mode changes. Avoid blocking the main thread.
+- **Mode**: `setMode` calls native setMode and updates state; UI persists nothing except runtime. Default on start is Auto (0) unless `startRx` got a mode. On manual mode, VIS is bypassed by the crate's sync acquisition; that's expected. For the demo, `startDemo` uses Auto (VIS) by default; manual setMode still works.
+- **RX/TX exclusion**: starting TX stops RX/demo and waits for capture thread release before playing; starting RX/demo stops TX. The UI will also call stop methods defensively. No simultaneous mic capture + audio playback.
+- **TX**: AudioTrack 48 kHz mono PCM16, streaming; preferred output device from settings; request audio focus (USAGE_MEDIA / AUDIOFOCUS_GAIN) and abandon after. Encoder is created from ARGB pixels already at target mode dimensions. Feed chunks of 1920 samples; update TxState progress with totalSamples from encoderInfo when available, elapsed with sample count; at end wait for playback tail, release. `stop()` stops promptly. No foreground service for TX (the user operates the radio; keep screen awake via UI). `exportWav` creates a WAV (RIFF, PCM16, 48 kHz, mono) in `cacheDir/exports/`, returns File; Share via ExportUtils.
+- **Foreground service**: `ReceiverService` in manifest with `foregroundServiceType="microphone"`, permissions `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS` (optional, API 33+). Notification channel ID `sstvpoem_listening`. UI requests permissions; service assumes RECORD_AUDIO granted and reports error otherwise. START_NOT_STICKY; onDestroy stops capture. On Android 14+ call `startForeground(id, notification, FOREGROUND_SERVICE_TYPE_MICROPHONE)`.
+- **SettingsStore**: SharedPreferences file `settings`; init in Application; flush synchronously/commit or apply; expose StateFlow. Defaults as above. Device IDs invalid after reboot -> fall back to default when unavailable.
+- **ArchiveStore**: `filesDir/archive/` with PNG files and `index.json`; load on init; atomic-ish writes; keep `items` newest-first; update index on save/update/delete/clear; compute `storageBytes`. Save full-resolution PNG (mode dimensions) from ARGB; file names `sstv_<timestamp>_<modeId>.png` (unique). Export helpers: save to MediaStore `Pictures/SSTVPoem` (API 29+ no permission), share image via FileProvider authority `${applicationId}.files`, same helper for WAV. Add `res/xml/file_paths.xml` covering `files` (archive) and `cache` (exports). Do not request storage permissions.
+- **ModeCatalog**: implement the full table above in Kotlin; `blurb` short Chinese; `featured` = commonly used modes (Martin 1/2, Scottie 1/2, Robot 36/72, PD-50/90/120/160/180/240; Scottie DX and others non-featured, PD-290 non-featured). Family names as in table.
+- **Permissions** are handled by UI; TX/export/photo-picker need no storage permission. Mic permission must be requested before startRx; controller should still validate in service.
+
+## Build / CI
+
+- `rust/` tested with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release` (or debug if faster; document).
+- Android: AGP 8.7.3, Gradle 8.11.1, Kotlin 2.0.21, Compose BOM 2024.12.01, JDK 17, compile/target 35, min 29. Versions are conservative known-good; adjust only if the CI proves an issue and tell the Lead.
+- Rust Android libs built with cargo-ndk for arm64-v8a, armeabi-v7a, x86_64 into `android/app/src/main/jniLibs/<abi>/libsstvpoem_core.so`. Android's `abiFilters` include those three.
+- Workflow `.github/workflows/android.yml`: core tests job + Android release job. Release signing comes from repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) materialized as `android/app/sstvpoem-release.jks` + `android/key.properties`; if absent, fall back to debug signing so forks build. Release signing config reads `android/key.properties` when present. No secrets in the repo. Tags `v*` create a GitHub Release with the APK. Lead handles secrets/keystore and final release.
+- Output APK should be named like `SSTVPoem-v0.1.0.apk` in release artifacts.
+
+## Ownership / working agreement
+
+- `dsp-core`: `rust/**`, `tools/**` (encoder/demo generation), tests. 
+- `android-core`: `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle.properties`, `android/app/build.gradle.kts`, `android/app/proguard-rules.pro`, `AndroidManifest.xml`, `core/**`, `SstvPoemApp.kt`, `res/xml/**`, `res/values/**` (scaffold), `res/drawable/ic_stat_sstv.xml`, `.github/workflows/**`, plus a temporary `MainActivity.kt` only if none exists.
+- Lead: `MainActivity.kt`, `ui/**`, fonts, launcher icons, strings/theme harmonization, `assets/**`, docs/README/license, git, signing secrets, release, final QA.
+- UI screens may be split later: Lead keeps `Theme.kt`, `Components.kt`, `ReceiveScreen.kt`, `EncodeScreen.kt`, `Root.kt`; a UI teammate may take `ArchiveScreen.kt`, `ArchiveDetailScreen.kt`, `SettingsScreen.kt`, `ModeSheets.kt`. Wait for Lead's go-ahead before editing `ui/`.
+- Git: Lead only. Teammates do not commit/push. Keep messages short, report files changed, commands run, and blockers.
+
+## Verification targets for v0.1.0
+
+1. Rust core: fmt, clippy, tests pass; e2e encode→decode for Robot 36 and PD-120 via JNI layer-equivalent calls.
+2. CI: green Android release build; APK installable and signed; release asset available.
+3. App smoke test (device or emulator if possible): first launch, permission flow, start listening, demo signal decodes Robot 36 and lands in archive, mode sheet works, manual mode, encode test card → TX audio plays, export WAV, archive detail edit/star/save/share/delete, settings persistence, input/output device sheets, TX/RX exclusion, no crash on rotation/background/notification stop.
+4. Visual QA against `docs/DESIGN.md`: white Swiss layout, no AI clichés, no clipped Chinese/English, no Material default widgets glaring through.
+5. README with real screenshots if a device is available, build instructions, honest limitations, credits/license.
