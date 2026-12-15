@@ -132,58 +132,69 @@ if tap_by_text "点按查看"; then
   sleep 1
   editor_opened=0
   editor_saved=0
-  if tap_by_text "加文字"; then
+  if tap_by_text "编辑图像"; then
     editor_opened=1
     sleep 2
     shot 07b-editor.png
     capture_ui screens/ui-editor.xml
-    # Free canvas: add a text layer, type into it, then drag it on the preview.
-    if tap_by_text "+ 文字"; then
+    # Standard canvas: add text through the sheet, then drag the selected object.
+    if tap_by_text "文字"; then
       sleep 2
-      shot 07b1-editor-text-layer.png
+      shot 07b1-editor-textsheet.png
+      capture_ui screens/ui-editor-textsheet.xml
       if tap_by_text "输入文字"; then
         sleep 1
-        adb shell input text "73"
-        sleep 1
-        adb shell input keyevent 4
-        sleep 1
+      fi
+      adb shell input text "73"
+      sleep 1
+      adb shell input keyevent 4
+      sleep 1
+      if tap_by_text "确定"; then
+        sleep 2
       fi
       shot 07c-editor-text.png
       capture_ui screens/ui-editor-text.xml
-      # Direct manipulation: drag the text layer from the image centre.
-      adb shell input swipe 540 716 380 860 600
+      # Selected element has a bounding box and corner handles; drag it.
+      adb shell input swipe 540 1100 380 980 600
       sleep 1
-      shot 07c2-editor-text-drag.png
-      capture_ui screens/ui-editor-drag.xml
-      # Draw an arrow.
+      shot 07c2-editor-moved.png
+      capture_ui screens/ui-editor-moved.xml
+      # Zoom the base image with the explicit zoom control.
+      if tap_by_text "+"; then
+        sleep 1
+        shot 07c3-editor-zoom.png
+        capture_ui screens/ui-editor-zoom.xml
+      fi
+      if tap_by_text "适应"; then
+        sleep 1
+      fi
+      # Draw an arrow and a brush stroke.
       if tap_by_text "箭头"; then
         sleep 1
-        adb shell input swipe 300 800 760 560 500
+        adb shell input swipe 280 800 760 700 500
         sleep 2
-        shot 07c3-editor-arrow.png
+        shot 07c4-editor-arrow.png
         capture_ui screens/ui-editor-arrow.xml
       else
         echo "editor arrow tool not found"
       fi
-      # Draw a rectangle.
-      if tap_by_text "方框"; then
-        sleep 1
-        adb shell input swipe 260 500 700 900 500
-        sleep 2
-        shot 07c4-editor-box.png
-        capture_ui screens/ui-editor-box.xml
-      else
-        echo "editor box tool not found"
-      fi
-      # Freehand brush.
       if tap_by_text "画笔"; then
         sleep 1
-        adb shell input swipe 250 850 760 650 700
+        adb shell input swipe 280 1400 760 1300 600
         sleep 2
         shot 07c5-editor-brush.png
         capture_ui screens/ui-editor-brush.xml
       else
         echo "editor brush tool not found"
+      fi
+      # Undo and redo the last stroke.
+      if tap_by_text "撤销"; then
+        sleep 1
+        shot 07c6-editor-undo.png
+        capture_ui screens/ui-editor-undo.xml
+      fi
+      if tap_by_text "重做"; then
+        sleep 1
       fi
       if tap_by_text "存为新档案"; then
         editor_saved=1
@@ -194,7 +205,7 @@ if tap_by_text "点按查看"; then
         echo "editor apply button not found"
       fi
     else
-      echo "editor add-text tool not found"
+      echo "editor text tool not found"
     fi
   else
     echo "editor entry not found"
@@ -283,6 +294,54 @@ if tap_by_text "存为预设" || tap_by_text "管理预设"; then
   fi
 else
   echo "preset entry not found"
+fi
+
+# Save an editable encode project, reopen it via the same button, then via
+# the saved-edits sheet. The text layer must still be editable.
+if tap_by_text "编辑图像"; then
+  sleep 2
+  shot 08g-encode-editor.png
+  if tap_by_text "文字"; then
+    sleep 2
+    if tap_by_text "输入文字"; then
+      sleep 1
+    fi
+    adb shell input text "CQ"
+    sleep 1
+    adb shell input keyevent 4
+    sleep 1
+    if tap_by_text "确定"; then
+      sleep 2
+    fi
+    if tap_by_text "用于编码"; then
+      sleep 3
+    fi
+    shot 08h-encode-edited.png
+    capture_ui screens/ui-encode-edited.xml
+    if tap_by_text "编辑图像"; then
+      sleep 3
+      shot 08i-encode-reopen.png
+      capture_ui screens/ui-encode-reopen.xml
+      if tap_by_text "取消"; then
+        sleep 1
+      fi
+    fi
+    if tap_by_text "编辑记录"; then
+      sleep 2
+      shot 08j-edit-records.png
+      capture_ui screens/ui-edit-records.xml
+      if tap_by_text "打开"; then
+        sleep 3
+        shot 08k-edit-record-open.png
+        capture_ui screens/ui-edit-record-open.xml
+        if tap_by_text "取消"; then
+          sleep 1
+        fi
+      fi
+    fi
+  fi
+else
+  echo "encode editor entry not found"
 fi
 
 # The presets block pushes TX/WAV controls below the fold.
@@ -465,6 +524,19 @@ if tap_by_text "管理预设"; then
   capture_ui screens/ui-relaunch-presets.xml
   adb shell input keyevent 4
   sleep 1
+fi
+if tap_by_text "编辑记录"; then
+  sleep 2
+  shot 21c-relaunch-edits.png
+  capture_ui screens/ui-relaunch-edits.xml
+  if tap_by_text "打开"; then
+    sleep 3
+    shot 21d-relaunch-edit-open.png
+    capture_ui screens/ui-relaunch-edit-open.xml
+    if tap_by_text "取消"; then
+      sleep 1
+    fi
+  fi
 fi
 
 # App logcat (only the app process, if it is still alive).
