@@ -58,8 +58,9 @@ fork builds as updates to the official app.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it exercises
    manual mid-image and final saves, the free-canvas editor (text input and
    drag, arrow, rectangle, brush, save as new item), recordings fast decode +
-   2× replay, a post-mic recordings-list check, and the About auto-update
-   check. The system
+   2× replay, a post-mic recordings-list check, encoder preset save/load,
+   direct WAV save to `Download/SSTVPoem` plus share, and the About
+   auto-update check. The system
    DocumentsUI picker for importing a local WAV is not auto-clicked (drive it
    once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the

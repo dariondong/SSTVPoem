@@ -443,6 +443,23 @@ else
   echo "about link not found by text"
 fi
 
+# Relaunch persistence: mode/fit and saved presets must survive a cold start.
+adb shell am force-stop dev.dariondong.sstvpoem
+sleep 2
+adb shell am start -W -n dev.dariondong.sstvpoem/.MainActivity >/dev/null 2>&1 || true
+sleep 8
+adb shell input tap 405 2280
+sleep 4
+shot 21-relaunch-encode.png
+capture_ui screens/ui-relaunch-encode.xml
+if tap_by_text "管理预设"; then
+  sleep 2
+  shot 21b-relaunch-presets.png
+  capture_ui screens/ui-relaunch-presets.xml
+  adb shell input keyevent 4
+  sleep 1
+fi
+
 # App logcat (only the app process, if it is still alive).
 PID="$(adb shell pidof dev.dariondong.sstvpoem 2>/dev/null | tr -d '\r' || true)"
 if [ -n "${PID:-}" ]; then
