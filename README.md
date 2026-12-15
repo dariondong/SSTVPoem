@@ -17,8 +17,8 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 | | |
 |---|---|
 | **接收 / Receive** | 麦克风或音频线接入电台，本机实时解码；VIS 自动识别；18 种模式；逐行预览；实时瀑布与波形；信号电平/信噪比读数；途中可“保存当前”，完成后可保存图像（也可自动存档）；默认自动录音，可在档案里回放或快速解码；也支持导入本机 WAV 全速解码。 |
-| **编码 / Encode** | 相册或内置测试卡 → 标准 SSTV 音频；18 种模式；留边/裁切构图；源图可加文字；实时播放；导出 WAV。音频输出接到电台 MIC，由电台完成发射。 |
-| **档案 / Archive** | 图像与录音两类：图像带元数据、收藏、呼号、频率、备注、保存到相册、分享，可加文字另存新档案；录音可快速解码 / 2× 回放，也可导入本机 WAV。 |
+| **编码 / Encode** | 相册或内置测试卡 → 标准 SSTV 音频；18 种模式；留边/裁切构图；源图可自由标注；实时播放；导出 WAV。音频输出接到电台 MIC，由电台完成发射。 |
+| **档案 / Archive** | 图像与录音两类：图像带元数据、收藏、呼号、频率、备注、保存到相册、分享，可自由标注另存新档案；录音可快速解码 / 2× 回放，也可导入本机 WAV。 |
 | **更新 / Update** | 应用内检查 GitHub Release，按本机 ABI 选择 APK，校验 SHA-256 后交给系统安装器。 |
 | **设计 / Design** | 白底瑞士网格 + 像素排版；Instrument Sans（正文）+ Silkscreen / Fusion Pixel（展示与标签）；所有控件和图标为自绘。 |
 
@@ -40,7 +40,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Fast decode](docs/screenshots/fast-decode.png) |
 
-| 文字工具 · 编辑 | 设置 | 关于 · 应用内更新 |
+| 自由画布 · 标注 | 设置 | 关于 · 应用内更新 |
 |---|---|---|
 | ![Caption editor](docs/screenshots/editor.png) | ![Settings](docs/screenshots/settings.png) | ![About and update](docs/screenshots/about.png) |
 
@@ -74,7 +74,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 ### 02 编码
 
 - 从系统相册（Photo Picker，无需存储权限）选择图像，或使用内置测试卡。
-- **图像文字工具**：`加文字` 打开编辑器，可选九宫格位置、白/黑/红、字号（小/中/大）、文字底条与快捷文字（CQ / 73 / QSL / 日期），实时预览后直接用于编码。
+- **自由画布标注**：`加文字` 打开自由画布编辑器，可添加多段文字并直接拖到任意位置；可画箭头、方框、自由画笔；颜色白/黑/红/黄/蓝/绿，字号与线宽连续调节，文字可加底条或快捷插入 `CQ / 73 / QSL / 日期`；支持图层选择、撤销、删除与实时预览，应用后直接用于编码。
 - 按模式的原生分辨率生成预览；`留边` 保留整张图（黑边），`裁切` 中心裁切填满。
 - 支持全部 18 种模式，显示真实总时长（含 VIS/引导头）与 VIS 码。
 - **实时播放**：48 kHz 单声道 16-bit，AudioTrack 流式播放；逐块进度显示；可停止；播放结束时给出完整时长。
@@ -88,7 +88,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 - 图像视图：两列 contact sheet；`全部 / 收藏` 筛选；保存 PNG 到 `Pictures/SSTVPoem`；系统分享；删除。
 - 录音视图：守听/演示自动录音列表（时间、时长、大小、来源）；`快速解码`（全速）与 `回放 2×`；`本地音频` 可导入本机 WAV 全速解码；单段删除；也可在设置中清空全部录音。
 - 详情页：大图、模式/VIS/尺寸/时长/信噪比/来源/完整状态；可编辑呼号、频率（MHz）、备注；收藏。
-- **图像文字工具**：详情页 `加文字` 进入编辑器，保存时另存为新档案（原图不动），保留模式、呼号、频率、备注与收藏状态；来源标记为“图像编辑”。
+- **自由画布标注**：详情页 `加文字` 进入自由画布，可叠加多段可拖动文字、箭头、方框与画笔；保存时另存为新档案（原图不动），保留模式、呼号、频率、备注与收藏状态；来源标记为“图像编辑”。
 - 备注自动保存：点击“保存修改”或离开页面（系统返回）都会落盘；状态会在下一次解码完成时自动整理。
 - 未完成的接收（信号衰落导致）同样可以保存并标记“未完成”。
 
@@ -243,7 +243,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - **Kotlin 基础设施**（`android/.../core/`）：`SstvNative`、`ModeCatalog`、`ReceiverController`、`ReceiverService`（麦克风前台服务）、`TransmitController`、`ArchiveStore`（PNG + `index.json` 原子写入）、`RecordingStore`（自动录音 / WAV 会话写入 / 回放来源）、`UpdateManager`（GitHub Release 检查、ABI 选包、下载、SHA-256 校验、安装交接）、`SettingsStore`、`AudioDevices`、`ExportUtils`（MediaStore / FileProvider）、`WavIo`。
 - **Compose UI**（`android/.../ui/`）：`Theme` 设计令牌、像素字形、组件、接收/编码/档案/详情/设置/关于/弹层；`Root` 负责四个索引页、全屏关于页、顶栏与底栏、常亮和返回行为。
 - **录音与回放**：`ReceiverController` 在采集线程把送入解码器的 PCM 同步写入 `filesDir/recordings/*.wav.part`，会话结束时写入正确 WAV 头并原子改名。守听麦克风会话一律保留（未解出图像也保留）；演示会话在解出图像时保留；回放/快速解码不录音。回放用同一采集/解码管线读取该 WAV（2×），来源标记为 `REPLAY`，不再次录音，也不改变已保存录音。
-- **图像文字工具**：`ui/ImageEditor.kt` 的同一套光栅器负责实时预览与最终输出；Fusion Pixel 字体、字符级换行、9 宫格锚点、颜色/字号/底条。`ArchiveStore.saveEdited` 另存新档案并保留元数据；编码页应用后替换编码源图并沿用原有图像适配/时长计算。
+- **自由画布标注**：`ui/ImageEditor.kt` 用图层列表与统一的归一化坐标系描述文字/箭头/方框/画笔，预览光栅器（最大 1024 px 缩放）与最终全分辨率渲染共用同一套绘制函数；支持层内直接拖动、画布拖绘、图层条选择、颜色/字号/线宽、撤销与删除。`ArchiveStore.saveEdited` 另存新档案并保留元数据；编码页应用后替换编码源图并沿用原有图像适配/时长计算。
 - **应用内更新**：`UpdateManager` 以匿名 GitHub API 读取 `releases/latest`，按 `Build.SUPPORTED_ABIS` 偏好选择 ABI APK；必须同时存在同名 `.sha256` 才允许下载；下载流式写入 `filesDir/updates/`，校验通过后通过 FileProvider + `ACTION_VIEW` 交给系统安装器。拒绝缺失校验、非 `github.com` 地址或不匹配哈希的包。
 - **共享协议**：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（JNI 签名、状态 JSON、控制器 API、行为约定）；[`docs/DESIGN.md`](docs/DESIGN.md)（瑞士网格 + 像素语言的完整设计规范）。
 
@@ -251,9 +251,9 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、7 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情加文字 → 档案·录音（快速解码 + 2× 回放）→ 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.3.0 正式包（`release_tag=v0.3.0`）上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；档案详情 `加文字` → 输入 `73` → 快捷 `CQ` → 预览 → `存为新档案`，新条目来源显示“图像编辑”，原图保留；自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
-- 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:12 · 1.1 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
-- 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0 的更新通道复用同一实现。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 自由画布（文字输入/拖动、箭头、方框、画笔）→ 档案·录音（快速解码 + 2× 回放）→ 编码播放/停止 → 导出 WAV（系统分享面板） → 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.4.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；自由画布中 `加文字` → `+ 文字` → 输入 `73` → 把文字拖到左下方 → 画箭头、方框、画笔，图层条显示 `文字 1 / 箭头 1 / 方框 1 / 画笔 1` → `存为新档案`，新条目来源显示“图像编辑”，原图保留；自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
+- 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:11 · 1.0 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
+- 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0 与 v0.4.0 的更新通道复用同一实现。
 - 验证边界：系统文件选择器（DocumentsUI）导入本机 WAV 的路径没有在模拟器里自动点击；它复用的快速解码管线已用录音验证，导入复制与 PCM WAV 校验由构建覆盖，建议真机手动试一次。相册选图、设备选择、备注编辑、保存到相册等细节路径同样由代码/构建覆盖。模拟器没有真实射频信号，逐模式 VIS 接收由 Rust 端到端测试覆盖。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
 
@@ -266,7 +266,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - 接收完成后的图像与原图存在模拟传输的固有误差；噪声/衰落中的图像可能需要重新接收，不会做“AI 修复”。
 - 档案、录音与已下载的更新包保存在应用私有目录；卸载会删除它们（保存到相册/分享出去的副本不受影响）。没有云同步或账号。
 - 自动录音是整段会话 WAV（含接收前的头与空白）；守听会话即使没有图像也会保留，长时间守听会占用较多空间。列表可单段删除，设置里可清空；未设置自动保留上限。
-- 图像文字工具目前是单层文字 + 可选底条，不含画笔、箭头、贴纸、自由拖动；文字上限 90 字，字号随图像短边缩放。
+- 自由画布的撤销只覆盖结构操作（添加/删除/移动/拖绘）；逐字输入、颜色/字号/线宽调整不进入撤销历史。暂不含裁剪、旋转、滤镜、橡皮、贴纸或图片拖入；文字上限 90 字。
 - 应用内更新需要设备能访问 GitHub、允许“安装未知应用”；本应用没有 Play 商店分发渠道。自动检查最近一次发布，不使用后台定时检查。
 - 信号处理是标准的频率解调；极弱的信号、严重频偏或强干扰不在保证范围内。`手动模式` 用于校准头缺失的情况，但需要从正确的时间点开始解码。
 

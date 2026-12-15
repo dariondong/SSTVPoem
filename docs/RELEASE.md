@@ -56,9 +56,10 @@ fork builds as updates to the official app.
 1. `cd rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release`.
 2. Push commits to `main`; wait for `Android CI` to be green.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it exercises
-   manual mid-image and final saves, archive caption editor (type text, quick
-   insert, save as new item), recordings fast decode + 2× replay, a post-mic
-   recordings-list check, and the About auto-update check. The system
+   manual mid-image and final saves, the free-canvas editor (text input and
+   drag, arrow, rectangle, brush, save as new item), recordings fast decode +
+   2× replay, a post-mic recordings-list check, and the About auto-update
+   check. The system
    DocumentsUI picker for importing a local WAV is not auto-clicked (drive it
    once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
@@ -70,8 +71,8 @@ fork builds as updates to the official app.
    `Emulator smoke` with `release_tag=<previous tag>` and `update_test=true`
    after the new release is published; confirm About → download → SHA-256 →
    system installer → `versionName` changes to the new release. This was
-   verified for v0.2.0 → v0.2.1 (installed `versionName=0.2.1`); v0.3.0 reuses
-   the same updater and release-asset layout.
+   verified for v0.2.0 → v0.2.1 (installed `versionName=0.2.1`); later releases
+   reuse the same updater and release-asset layout.
 
 ## QA workflow
 
