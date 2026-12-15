@@ -160,6 +160,19 @@ fn robot36_auto_round_trip() {
 
     let receiver = Receiver::new(RATE, 0).expect("auto receiver");
     feed_all(&receiver, &samples);
+
+    // Live level/SNR are measured while the audio is still on the air. After the
+    // silence tail (needed to flush the last rows) the input really is quiet.
+    let live = status(&receiver);
+    let level = live["levelDb"].as_f64().expect("levelDb");
+    let peak = live["peakDb"].as_f64().expect("peakDb");
+    let snr = live["snrDb"].as_f64().expect("snrDb");
+    assert!((-15.0..=0.0).contains(&level), "levelDb {level} ({live})");
+    assert!(peak >= level - 0.5, "peakDb {peak} vs levelDb {level}");
+    assert!(snr > 10.0, "snrDb {snr} ({live})");
+    assert!(live["spectrum"].as_array().map(Vec::len) == Some(128));
+    assert!(live["waveform"].as_array().map(Vec::len) == Some(96));
+
     feed_tail(&receiver);
 
     let done = wait_for(
@@ -190,12 +203,7 @@ fn robot36_auto_round_trip() {
         (34_000..=38_000).contains(&elapsed),
         "elapsedMs should track the 36 s of audio, got {elapsed} ({done})"
     );
-    let level = done["levelDb"].as_f64().expect("levelDb");
-    let peak = done["peakDb"].as_f64().expect("peakDb");
-    let snr = done["snrDb"].as_f64().expect("snrDb");
-    assert!((-15.0..=0.0).contains(&level), "levelDb {level} ({done})");
-    assert!(peak >= level - 0.5, "peakDb {peak} vs levelDb {level}");
-    assert!(snr > 10.0, "snrDb {snr} ({done})");
+    // The status schema keeps both arrays even after the tail went quiet.
     assert!(done["spectrum"].as_array().map(Vec::len) == Some(128));
     assert!(done["waveform"].as_array().map(Vec::len) == Some(96));
 
