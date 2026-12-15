@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- ArchiveStore: filesDir/archive/*.png -->
+    <files-path
+        name="archive"
+        path="archive/" />
+    <!-- TransmitController.exportWav: cacheDir/exports/*.wav -->
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

@@ -41,11 +41,11 @@ tools/                        demo/test-card generation scripts
 | id | name | VIS (7-bit) | W×H | sec | family |
 |---|---|---|---|---|---|
 | 0 | Auto detect | — | — | — | auto |
-| 1 | Scottie 1 | 60 | 320×256 | 110 | Scottie |
-| 2 | Scottie 2 | 56 | 320×256 | 71 | Scottie |
+| 1 | Scottie S1 | 60 | 320×256 | 110 | Scottie |
+| 2 | Scottie S2 | 56 | 320×256 | 71 | Scottie |
 | 3 | Scottie DX | 76 | 320×256 | 269 | Scottie |
-| 4 | Martin 1 | 44 | 320×256 | 114 | Martin |
-| 5 | Martin 2 | 40 | 320×256 | 58 | Martin |
+| 4 | Martin M1 | 44 | 320×256 | 114 | Martin |
+| 5 | Martin M2 | 40 | 320×256 | 58 | Martin |
 | 6 | Robot 36 | 8 | 320×240 | 36 | Robot |
 | 7 | Robot 72 | 12 | 320×240 | 72 | Robot |
 | 8 | Wrasse SC2-180 | 55 | 320×256 | 182 | Wrasse |
@@ -60,7 +60,7 @@ tools/                        demo/test-card generation scripts
 | 17 | PD-240 | 97 | 640×496 | 248 | PD |
 | 18 | PD-290 | 94 | 800×616 | 289 | PD |
 
-(Durations are the catalog's nominal seconds; exact line-header timing may differ by a fraction of a second. Mode ids 1..18 must map 1:1 to this table on both sides of the JNI boundary. `ModeCatalog` on Android is the UI source of truth; Rust maps ids internally.)
+(Durations are nominal image times in seconds; the encoder's real airtime also includes the VIS/leader header (Robot 36 total is ~37.7 s). `encoderInfo.totalSamples` is the exact TX length; UI progress during TX must use it. `ModeCatalog.seconds` may be updated to exact airtime after measuring all modes. Mode ids 1..18 must map 1:1 to this table on both sides of the JNI boundary. `ModeCatalog` on Android is the UI source of truth; Rust maps ids internally.)
 
 ### JNI bridge
 

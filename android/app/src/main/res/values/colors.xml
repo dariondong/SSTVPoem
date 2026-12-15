@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tokens mirrored from ui/Theme.kt (white Swiss / one signal red). -->
+    <color name="paper">#FFFFFFFF</color>
+    <color name="ink">#FF111111</color>
+    <color name="muted">#FF6B6B6B</color>
+    <color name="signal">#FFE5322D</color>
+    <color name="ic_launcher_background">#FFFFFFFF</color>
+</resources>

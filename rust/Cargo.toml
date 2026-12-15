@@ -1,0 +1,33 @@
+[package]
+name = "sstvpoem-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "SSTVPoem DSP core: streaming analog SSTV receiver and encoder with a JNI bridge"
+license = "MIT"
+publish = false
+
+[lib]
+name = "sstvpoem_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+rustfft = "6"
+serde_json = "1"
+sstv = "0.1.1"
+# Only used by the host-side demo encoder (examples/demo_wav.rs). Not built for Android.
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[features]
+default = []
+host-tools = ["dep:image"]
+
+[[example]]
+name = "demo_wav"
+path = "examples/demo_wav.rs"
+required-features = ["host-tools"]
+
+[profile.release]
+opt-level = 3
+lto = false

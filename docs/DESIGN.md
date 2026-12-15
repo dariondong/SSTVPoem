@@ -2,9 +2,24 @@
 
 ## One sentence
 
-A **Swiss International Style** receiver/encoder: white paper, black ink, one signal red, a strict grid, plain grotesque type, and nothing that looks like a generic AI app.
+A **Swiss International Style** receiver/encoder with a **pixel language**: white paper, black ink, one signal red, strict grid; pixel display type and block-built controls sitting on top of a clean grotesque body. Nothing here should look like a generic AI app, and nothing should look like an arcade cabinet either.
 
 The name is **SSTVPoem** — the "poem" is in the pacing and the editorial voice, not in decoration.
+
+## Pixel language (user-chosen direction, 2026-12-15)
+
+The structure stays Swiss; the surface is digital. "Pixel" means the typographic and instrument layer, not a dark retro skin and not 8-bit game chrome.
+
+- **Display type is pixel.** `Silkscreen` for Latin micro-labels, numerals and the `SSTV POEM` wordmark; `Fusion Pixel 12px Proportional SC` for Chinese titles, Chinese micro-labels and the footer epigraph. Page titles are large pixel Chinese (about 40sp) — a printed-poster scale, not a game HUD. Sizes that are integer multiples of 12sp look sharpest (12 / 24 / 36 / 48), but 14–18sp for labels is acceptable.
+- **Body type stays human.** Subtitles, long copy, buttons, settings labels/descriptions, editable fields and dynamic user content use Instrument Sans + system CJK. This is what keeps the app readable and professional.
+- **Instruments are block-built.** Scope waveform is quantized into a stepped pixel trace on a dot grid. Waterfall is rendered at low resolution with nearest-neighbour pixels in an ink/paper palette. Progress is a row of small blocks (e.g. 24 blocks, 4dp tall, 2dp gaps), never a smooth gradient bar. Live indicator is a red square, not a glowing dot.
+- **Edges and marks are pixel-stepped.** Plate corner marks are stepped L-shapes built from squares. Section ticks, switch knobs and selected markers are blocks. Keep the main keylines 1dp so the page still reads as Swiss print. No 3D bevels, no drop shadows, no CRT scanline overlays over text.
+- **Images are the exception.** Received SSTV images and photo previews are shown with normal filtering (they are analog pictures, not pixel art) — except the built-in Swiss test card, which is itself pixel-drawn on purpose. The plate frames and captions around them are pixel-typographic.
+- **Motion stays restrained.** A block cursor? No. Progress advances in blocks; the live square may blink at 1Hz; nothing flashes, scrolls, or bounces decoratively. Respect system animation settings where feasible.
+- **No dark surfaces.** Even the waterfall is ink on paper. Red is still the only accent. No extra "retro" colours.
+
+Fonts and licences: Instrument Sans (OFL), Silkscreen (OFL), Fusion Pixel 12px Proportional SC (OFL; bundled OFL notice). All Latin; Chinese fallback is Fusion Pixel where specified, otherwise system CJK.
+
 
 ## Rules (non-negotiable)
 
@@ -13,10 +28,10 @@ The name is **SSTVPoem** — the "poem" is in the pacing and the editorial voice
 - **One** accent: signal red `#E5322D`. Red marks live state, selection, progress and the single primary/destructive cue. Do not flood the screen with red.
 - Hairlines are `1dp`, `#D9D9D5`. Use rules and grid lines instead of cards, shadows or pill shapes.
 - Corners are square or effectively square (0–2dp). No 16–24dp rounded cards, no floating rounded chips, no pill buttons.
-- Type is one grotesque family (Instrument Sans for Latin, system Noto Sans CJK for Chinese). No serif, no script, no handwriting, no decorative fonts. Headlines are tight and large; labels are small, uppercase, modest tracking. Avoid the "tiny mono uppercase + tracking 2px" AI cliché. No mono type outside true telemetry if needed at all.
+- Type is two-layer: pixel display (Silkscreen + Fusion Pixel) for the masthead, page titles, micro-labels, telemetry numerals, captions and epigraph; Instrument Sans + system CJK for the human layer (subtitles, buttons, settings, fields, mode names, long copy). No serif, no script, no handwriting. Pixel type is not an excuse for illegible 8sp labels: 10sp minimum for Latin captions, 12sp minimum for Chinese labels.
 - Layout uses an 8pt spacing system and a 12-column mental grid. Margins are 20–24dp. Align everything to the grid. Left-align almost everything. Asymmetry and scale contrast are welcome; centring everything is not.
 - Images and data are the only "colourful" content. UI chrome stays monochrome.
-- Icons: only a few functional glyphs (arrow, play, stop, close, star). Prefer words over icons. No icon-only bottom navigation, no emoji.
+- Icons: only a few functional glyphs, drawn as block-built pixel shapes (arrow, play, stop, close, star, small signal marks). Prefer words over icons. No icon-only bottom navigation, no emoji, no Material icon font.
 - Motion: crisp and quick (120–200ms), no bounce, no springy overshoot, no decorative looping animation except a slow scanning line while listening / live progress.
 - No "AI app" signifiers: no purple/blue gradients, glassmorphism, glowing borders, generic "AI" sparkles, three identical feature cards, big rounded CTA pills, or lorem ipsum.
 - Every interactive element must be a real feature. No dead toggles or invented telemetry.
@@ -35,18 +50,27 @@ The name is **SSTVPoem** — the "poem" is in the pacing and the editorial voice
 | Signal soft | `#FBE9E7` | only a small error strip background |
 | Ink-2 | `#2A2A2A` | image overlay text if ever placed on ink |
 
-## Type scale (Instrument Sans + system CJK)
+## Type scale (two layers)
 
-- Masthead: 20sp / 700 / -0.2sp — `SSTV POEM`
-- Page title: 36–40sp / 600–700 / -1.2sp, line-height ~1.0 — e.g. `接收`
-- Section label: 10sp / 600 / +0.8sp, uppercase, muted
-- Plate caption: 10sp / 500 / +0.6sp, uppercase; values tabular
-- Body: 15sp / 400 / line-height 1.55
-- Small: 12sp / 400–500 / line-height 1.45
-- Telemetry numeral: 20–24sp / 500, tabular (`tnum`)
-- Footer poem line: 14sp / 400 / muted, one line, breathing room
+Pixel display layer:
+- Masthead wordmark: Silkscreen Bold, 18sp, 0 tracking — `SSTV POEM`, followed by an 8dp red square.
+- Page title: Fusion Pixel, 40sp, line-height 1.0, no extra bold — e.g. `接收`. (Pixel fonts have one weight; do not fake-bold.)
+- Section / plate labels: Silkscreen 10sp uppercase; Chinese companion in Fusion Pixel 12sp.
+- Telemetry numerals: Silkscreen Regular/Medium 22–24sp, tabular; units 10sp.
+- Footer epigraph: Fusion Pixel 14sp, muted ink; `今日 / TODAY` label in Silkscreen 10sp + Fusion 12sp.
+- Mode specs, VIS, time stamps, counts: Silkscreen 10–12sp.
 
-English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `SSTV POEM`, `AUTO / VIS`, `RX`. English is a technical/editorial accent, not a second full language.
+Human layer:
+- Subtitle: 13–14sp Instrument Sans / system, muted, line-height 1.5.
+- Body: 15sp / 400 / line-height 1.55.
+- Buttons: 15sp / 600; Chinese falls back to system CJK semibold. Small English button caption may use Silkscreen 10sp.
+- Settings row label: 15sp / 500 Instrument Sans/system; description 12sp muted.
+- Mode names, device names, callsigns, notes, editable values: Instrument Sans / system, 14–15sp. (Dynamic content must never depend on the pixel subset.)
+- Small meta: 12sp human layer where readability matters; pixel micro-labels are for structure, not for sentences.
+
+English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, `AUTO / VIS`, `RX`. English is a technical/editorial accent, not a second full language.
+
+
 
 ## Screen structures
 
@@ -119,8 +143,15 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `SSTV POEM`,
 - Permission flow: asking for microphone only when the user starts listening; if denied, show an inline explanation + `打开系统设置`; never silently fail. Notifications permission optional for the foreground-service notification.
 
 ## Signature elements (use sparingly, consistently)
-- Crop/registration marks on image plates and empty frames.
-- A short red rule that acts as a "signal" underline, and a tiny red live square.
-- Numbered sections (`01`, `02`, `03`, `04`) echoing editorial pagination.
-- Footer epigraph: `今日 / TODAY` plus one line.
-- Telemetry as a plain newspaper-style data table.
+- Stepped pixel corner marks on image plates and empty frames; 1dp ink keyline.
+- A short red block-rule as a "signal" underline, and a tiny red live square (no glow).
+- Numbered sections (`01`, `02`, `03`, `04`) in Silkscreen, echoing editorial pagination.
+- Footer epigraph: `今日 / TODAY` plus one line in Fusion Pixel.
+- Telemetry as a plain newspaper-style data table with pixel numerals.
+- Pixel block progress and small block meters; liquid-smooth bars, gradients and shadows are out.
+- One repeated detail: on the encode plate, a pixel crop mark pattern; on the receive scope, a dotted pixel grid.
+
+## App icon / test card
+- Launcher icon: white field, black pixel wordmark mark (`S` or `SP` in a compact pixel grid) with one red block; no gradients, no dark background. Must read at 48dp.
+- Bundled test card (`assets/test_card.png`): a Swiss pixel poster at 320×240 — white, heavy black bar, pixel masthead `SSTV POEM`, red square, block grid, `CQ CQ DE SSTVPOEM`, the words `RECEIVE / ENCODE`, and a row of grayscale/colour bars for SSTV calibration. Drawn with the same pixel fonts on an integer pixel grid.
+

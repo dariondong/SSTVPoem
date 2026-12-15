@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SSTVPoem</string>
+
+    <!-- Foreground listening notification (used by ReceiverService). -->
+    <string name="notification_channel_name">守听状态</string>
+    <string name="notification_channel_desc">正在守听 SSTV 时显示的前台通知</string>
+    <string name="notification_title">正在守听 SSTV</string>
+    <string name="notification_text">等待 VIS 校准头</string>
+    <string name="notification_stop">停止</string>
+</resources>
