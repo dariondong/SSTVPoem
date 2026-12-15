@@ -180,6 +180,7 @@ fun ArchiveDetailScreen(
                 glyph = PixelGlyph.ArrowLeft,
                 onClick = { saveAndBack() },
                 size = 13.dp,
+                contentDescription = "返回档案",
             )
             Text(
                 text = "档案",

@@ -163,6 +163,8 @@ data class ReceiverState(
     val snrDb: Float = 0f,
     val elapsedMs: Long = 0,
     val error: String? = null,
+    val spectrum: FloatArray = FloatArray(0), // 128 bins, 0..1, 600..2800 Hz
+    val waveform: FloatArray = FloatArray(0), // 96 points, -1..1, newest ~20 ms
 )
 data class TxState(
     val playing: Boolean = false,
@@ -262,7 +264,8 @@ object ExportUtils {
 ### Behavior
 
 - **RX**: mic AudioRecord (mono PCM16, try 48 kHz then 44.1 kHz fallback), source `UNPROCESSED` when available and `preferUnprocessed` else `MIC`; preferred input device from settings; read 20 ms chunks, `SstvNative.feed`; single receiver handle. A foreground service (`ReceiverService`, type `microphone`) owns the notification and keeps capture alive with the screen off. Controller singleton holds state so the UI can reconnect after recreation. Notification: small icon, "正在守听 SSTV", tap opens the app, "停止" action. On stop, fully release AudioRecord/handle. If AudioRecord or a native call fails, state gets an error, capture stops, and the service is stopped (don't leave a zombie notification).
-- **Polling**: one background poller (~20 Hz) reads `status`, parses JSON, updates `ReceiverState`, and when `imageSeq` changes reads `image` and publishes a new `ReceivedFrame`; when `completedSeq` changes and autoSave is on, saves the finished image (complete or not; record source RX/DEMO, duration from elapsedMs, snr from status, complete from lastComplete). Telemetry should update even when no image. Do not recreate native handle for mode changes. Avoid blocking the main thread.
+- **Polling**: one background poller (~20 Hz) reads `status`, parses JSON, updates `ReceiverState` (including the live `spectrum`/`waveform` arrays), and when `imageSeq` changes reads `image` and publishes a new `ReceivedFrame`; when `completedSeq` changes and autoSave is on, saves the finished image (complete or not; record source RX/DEMO, duration from elapsedMs, snr from status, complete from lastComplete). Telemetry should update even when no image. Do not recreate native handle for mode changes. Avoid blocking the main thread.
+- **Demo EOF / ImageEnd**: the `sstv` decoder needs audio after the last transmitted line to emit the final rows + `ImageEnd`; the demo source therefore feeds a silence tail (currently 1.8 s) at 2× pace after the WAV ends. Real microphone audio keeps flowing naturally. Host tests feed a 1 s silence tail for the same reason.
 - **Mode**: `setMode` calls native setMode and updates state; UI persists nothing except runtime. Default on start is Auto (0) unless `startRx` got a mode. On manual mode, VIS is bypassed by the crate's sync acquisition; that's expected. For the demo, `startDemo` uses Auto (VIS) by default; manual setMode still works.
 - **RX/TX exclusion**: starting TX stops RX/demo and waits for capture thread release before playing; starting RX/demo stops TX. The UI will also call stop methods defensively. No simultaneous mic capture + audio playback.
 - **TX**: AudioTrack 48 kHz mono PCM16, streaming; preferred output device from settings; request audio focus (USAGE_MEDIA / AUDIOFOCUS_GAIN) and abandon after. Encoder is created from ARGB pixels already at target mode dimensions. Feed chunks of 1920 samples; update TxState progress with totalSamples from encoderInfo when available, elapsed with sample count; at end wait for playback tail, release. `stop()` stops promptly. No foreground service for TX (the user operates the radio; keep screen awake via UI). `exportWav` creates a WAV (RIFF, PCM16, 48 kHz, mono) in `cacheDir/exports/`, returns File; Share via ExportUtils.
@@ -277,6 +280,8 @@ object ExportUtils {
 - `rust/` tested with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release` (or debug if faster; document).
 - Android: AGP 8.7.3, Gradle 8.11.1, Kotlin 2.0.21, Compose BOM 2024.12.01, JDK 17, compile/target 35, min 29. Versions are conservative known-good; adjust only if the CI proves an issue and tell the Lead.
 - Rust Android libs built with cargo-ndk for arm64-v8a, armeabi-v7a, x86_64 into `android/app/src/main/jniLibs/<abi>/libsstvpoem_core.so`. Android's `abiFilters` include those three.
+- CI runs on `ubuntu-24.04` and uses the preinstalled Android SDK at `/usr/local/lib/android/sdk` via `sdkmanager`; do **not** use `android-actions/setup-android@v3` (its `sdkmanager tools` step fails on current runners). NDK is `27.2.12479018`; platform/build-tools 35. `cargo-ndk` is installed with `cargo install`.
+- `.github/workflows/ui-compile.yml` is a temporary Kotlin-only fast-feedback workflow and is removed before release. `.github/workflows/emulator-smoke.yml` is a manual QA workflow: downloads the latest successful APK artifact, boots an Android 15 emulator, installs the APK and runs `tools/emulator_smoke.sh` (demo decode, archive, detail, encode, settings, mode sheet), uploading real screenshots.
 - Workflow `.github/workflows/android.yml`: core tests job + Android release job. Release signing comes from repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) materialized as `android/app/sstvpoem-release.jks` + `android/key.properties`; if absent, fall back to debug signing so forks build. Release signing config reads `android/key.properties` when present. No secrets in the repo. Tags `v*` create a GitHub Release with the APK. Lead handles secrets/keystore and final release.
 - Output APK should be named like `SSTVPoem-v0.1.0.apk` in release artifacts.
 

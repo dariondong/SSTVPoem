@@ -51,10 +51,14 @@ shot 02-receive-scrolled.png
 capture_ui screens/ui-receive-scrolled.xml
 if tap_by_text "播放演示信号"; then
   sleep 2
+  # Back to the top so the live plate is captured with the page title.
+  adb shell input swipe 540 800 540 2000 300
+  adb shell input swipe 540 800 540 2000 300
+  sleep 1
   shot 03-receive-demo-listening.png
-  sleep 7
+  sleep 5
   shot 04-receive-demo-image.png
-  sleep 16
+  sleep 14
   shot 05-receive-demo-complete.png
   capture_ui screens/ui-receive-complete.xml
 else
@@ -81,6 +85,31 @@ adb shell input tap 405 2280
 sleep 3
 shot 08-encode.png
 capture_ui screens/ui-encode.xml
+
+# TX: start playback, capture progress, stop, then try the WAV share path.
+if tap_by_text "播放编码音频"; then
+  sleep 3
+  shot 12-encode-playing.png
+  capture_ui screens/ui-encode-playing.xml
+  sleep 3
+  shot 13-encode-playing2.png
+  if tap_by_text "停止播放"; then
+    sleep 1
+    shot 14-encode-stopped.png
+  fi
+else
+  echo "play button not found by text"
+fi
+sleep 1
+if tap_by_text "导出 WAV"; then
+  sleep 4
+  shot 15-export-share.png
+  capture_ui screens/ui-export-share.xml
+  adb shell input keyevent 4
+  sleep 2
+else
+  echo "export WAV not found by text"
+fi
 
 # 04 Settings + scroll down.
 adb shell input tap 945 2280

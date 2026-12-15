@@ -236,7 +236,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - **RX:** mic/line input → live VIS detection and row-by-row image, ink waterfall, waveform, level/SNR/progress, 18 modes, foreground listening with a stop notification, demo signal, auto-archive.
 - **TX:** Photo Picker or bundled test card → mode-sized image with fit/crop → standard SSTV audio over AudioTrack, WAV export; stops RX before transmitting. The app never emits RF; connect audio to a radio's MIC input.
-- **Core:** MIT `sstv` crate for VIS/timing/streaming; our Rust engine adds the receiver, JNI bridge, live telemetry, encoder streaming/threading safety; 30 host tests.
+- **Core:** MIT `sstv` crate for VIS/timing/streaming; our Rust engine adds the receiver, JNI bridge, live telemetry, encoder streaming/threading safety; 28 host tests.
 - **Build:** `cargo ndk` for arm64-v8a / armeabi-v7a / x86_64 + Gradle 8.11.1; CI builds, signs (v2), uploads, and creates a GitHub Release on `v*` tags. See `.github/workflows/android.yml`.
 - **License:** GPL-3.0-or-later; third-party notices in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

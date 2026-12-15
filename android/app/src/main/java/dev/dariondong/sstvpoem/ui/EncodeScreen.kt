@@ -331,9 +331,13 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                         underlined = true,
                         enabled = !loadingSource,
                     )
-                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = "·",
+                        style = PoemType.meta.copy(fontSize = 15.sp, color = Faint),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                    )
                     TextAction(
-                        text = "测试卡",
+                        text = "用测试卡",
                         onClick = { loadTestCard() },
                         underlined = true,
                         enabled = !loadingSource,
@@ -423,7 +427,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(12.dp))
                 PrimaryAction(
                     text = if (tx.playing) "停止播放" else "播放编码音频",
-                    caption = if (tx.playing) "STOP" else "PLAY TX AUDIO",
+                    caption = if (tx.playing) "STOP" else "PLAY SSTV AUDIO",
                     active = tx.playing,
                     enabled = tx.playing || prepared != null,
                     onClick = { togglePlayback() },
@@ -462,7 +466,10 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                         enabled = !exporting && prepared != null && !tx.playing,
                     )
                     Spacer(Modifier.weight(1f))
-                    Text("~ $estimatedWavMb MB / 48 KHZ MONO", style = PoemType.tinyCaption)
+                    Text(
+                        text = "~ $estimatedWavMb MB · 不发射射频",
+                        style = PoemType.meta.copy(fontSize = 11.sp),
+                    )
                 }
 
                 if (notice != null) {
@@ -474,7 +481,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 Rule()
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "应用不发射射频。把音频输出接到电台的 MIC 输入，由电台完成发射；也可以导出 WAV 后使用。",
+                    text = "应用不发射射频。把音频输出接到电台的 MIC 输入，由电台完成发射；也可以导出 WAV（48 kHz / 16-bit / 单声道）后使用。",
                     style = PoemType.meta.copy(fontSize = 12.sp, lineHeight = 18.sp),
                 )
                 Spacer(Modifier.height(8.dp))
