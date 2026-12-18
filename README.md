@@ -36,9 +36,13 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Encode](docs/screenshots/encode.png) | ![Encode playing](docs/screenshots/encode-playing.png) | ![Archive](docs/screenshots/archive.png) |
 
-| 档案详情 | 档案 · 录音 | 音频快速解码 |
+| 档案详情 | 档案 · 录音 | 录音导出到下载目录 |
 |---|---|---|
-| ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Fast decode](docs/screenshots/fast-decode.png) |
+| ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Recording export](docs/screenshots/recording-exported.png) |
+
+| 选段解码 · 波形框选 | 选区解码完成 | 音频快速解码 |
+|---|---|---|
+| ![Clip range](docs/screenshots/clip-sheet.png) | ![Clip decode](docs/screenshots/clip-complete.png) | ![Fast decode](docs/screenshots/fast-decode.png) |
 
 | 标准画布 · 选中控制框 | 底图缩放 125% | 编码编辑记录 |
 |---|---|---|
@@ -264,6 +268,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
 - 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 标准画布（文字弹层、控制框/拖动手柄、底图缩放、箭头、画笔、撤销/重做）→ 档案·录音（快速解码 + 2× 回放）→ 编码（编辑图像、编辑记录、预设保存/载入、播放/停止、保存 WAV 到下载目录、分享 WAV）→ 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.6.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；标准画布中 `编辑图像` → `文字` → 输入 `73` → `确定`，文字层被选中并显示红色控制框 + 白色角柄；拖角柄把字号从 9% 放大到 17%，拖对象移动，`+` 把底图缩放到 125%，`适应` 复位；画箭头、画笔，`撤销`/`重做` 正常；`存为新档案` 生成“图像编辑”条目，原图保留。编码页 `编辑图像` → 添加 `CQ` → `用于编码`，再次 `编辑图像` 仍显示 `CQ` 图层；`编辑记录` 出现 `编辑 1` 并可 `打开`；`am force-stop` 冷启动后再进编码页，`编辑 1` 仍在并可打开。自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
 - 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:11 · 1.0 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
+- 录音导出 / 选段解码 / VIS 切帧（v0.7.0 候选包）：`档案 → 录音` 点 `导出` 后列表浮出 `已导出到 Download/SSTVPoem/dm_<时间>_48000.wav`，`adb shell ls -l /sdcard/Download/SSTVPoem` 列出 3.6 MB 的原始录音 WAV；`选段解码` 打开带双柄的波形（显示 `00:00 / 选区 00:37 / 00:37`），`解码选区` 按钮完整显示在手势条上方；`全选` → `解码选区` 后回到接收页，Robot 36 解出 `DONE / 100%`（来源“音频文件”）；此前 `快速解码`、`回放 2×`、守听录音、标准画布、编码预设/编辑记录/保存 WAV 与关于页更新检查保持通过；无崩溃。Rust 侧新增的 VIS 边界测试（截断 A + B、手动中途切入、自动中途切入、接收端双图保留）与全部原测试通过。
 - 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVPoem/...`，`adb shell ls -l /sdcard/Download/SSTVPoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
 - 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0 至 v0.6.0 的更新通道复用同一实现。
 - 验证边界：系统文件选择器（DocumentsUI）导入本机 WAV 的路径没有在模拟器里自动点击；它复用的快速解码管线已用录音验证，导入复制与 PCM WAV 校验由构建覆盖，建议真机手动试一次。相册选图、设备选择、备注编辑、保存到相册等细节路径同样由代码/构建覆盖。模拟器没有真实射频信号，逐模式 VIS 接收由 Rust 端到端测试覆盖。
