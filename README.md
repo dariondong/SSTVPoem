@@ -151,7 +151,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 | 8 | Wrasse SC2-180 | 55 | 320×256 | 184 s | | 17 | PD-240 | 97 | 640×496 | 250 s |
 | 9 | Pasokon P3 | 113 | 640×496 | 205 s | | 18 | PD-290 | 94 | 800×616 | 290 s |
 
-解码与编码的时序、VIS 与同步由 MIT 许可的 [`sstv`](https://github.com/unexcellent/sstv) crate 实现（Dayton/N7CXI 规格；其测试覆盖真实 ISS 录音）。SSTVPoem 在其上实现了流式接收引擎、JNI、频谱/波形/电平等实时遥测、编码器流式读取与线程安全句柄。
+解码与编码的时序、VIS 与同步由 MIT 许可的 [`sstv`](https://github.com/unexcellent/sstv) crate 实现（Dayton/N7CXI 规格；其测试覆盖真实 ISS 录音）。SSTVPoem 使用仓库内 `rust/vendor/sstv` 的 0.1.2 补丁版：增加了 VIS 边界前瞻切帧，用于截断/中途切入时不把下一张的 VOX/VIS 吃进上一张；补丁说明见 [`README-SSTVPOEM.md`](rust/vendor/sstv/README-SSTVPOEM.md)。SSTVPoem 在其上实现了流式接收引擎、JNI、频谱/波形/电平等实时遥测、编码器流式读取与线程安全句柄。
 
 ## 下载与安装
 

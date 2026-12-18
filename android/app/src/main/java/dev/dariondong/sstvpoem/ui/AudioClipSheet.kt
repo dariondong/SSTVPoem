@@ -4,17 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -90,16 +86,8 @@ fun AudioClipSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 380.dp)
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 56.dp),
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-            ) {
             Text(
                 text = "${dateTimeStamp(recording.createdAtMs)} · ${clockStamp(durationMs)} · ${formatBytes(recording.sizeBytes)}",
                 style = PoemType.meta.copy(fontSize = 11.sp),
@@ -223,7 +211,6 @@ fun AudioClipSheet(
             if (error != null) {
                 Spacer(Modifier.height(6.dp))
                 NoticeStrip(message = error!!)
-            }
             }
             Spacer(Modifier.height(8.dp))
             PrimaryAction(
