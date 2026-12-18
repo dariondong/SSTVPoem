@@ -39,9 +39,10 @@ fun ModePickerSheet(
     allowAuto: Boolean,
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
 ) {
     PoemBottomSheet(
-        title = if (allowAuto) "接收模式" else "编码模式",
+        title = title ?: if (allowAuto) "接收模式" else "编码模式",
         cnLabel = "模式",
         enLabel = "MODE",
         onDismiss = onDismiss,

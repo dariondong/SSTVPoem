@@ -28,6 +28,7 @@ object SettingsStore {
     private const val KEY_ENCODE_MODE = "encodeModeId"
     private const val KEY_ENCODE_USE_FIT = "encodeUseFit"
     private const val KEY_ENCODE_PRESETS = "encodePresets"
+    private const val KEY_DECODE_MODE = "decodeModeId"
     private const val MAX_ENCODE_PRESETS = 20
 
     private val _settings = MutableStateFlow(AppSettings())
@@ -56,6 +57,7 @@ object SettingsStore {
                 encodeModeId = encodeModeOrDefault(p.getInt(KEY_ENCODE_MODE, 6)),
                 encodeUseFit = p.getBoolean(KEY_ENCODE_USE_FIT, true),
                 encodePresets = decodePresets(p.getString(KEY_ENCODE_PRESETS, "[]").orEmpty(), app),
+                decodeModeId = decodeModeOrDefault(p.getInt(KEY_DECODE_MODE, 0)),
             )
             // Device ids can go stale after a reboot or unplugging. Fall back to
             // the system default rather than failing later in the audio path.
@@ -108,6 +110,11 @@ object SettingsStore {
         update(context) { it.copy(encodeModeId = encodeModeOrDefault(modeId)) }
     }
 
+    /** Mode used by recording/replay/clip/fast decode: 0 = Auto/VIS. */
+    fun setDecodeModeId(context: Context, modeId: Int) {
+        update(context) { it.copy(decodeModeId = decodeModeOrDefault(modeId)) }
+    }
+
     fun setEncodeUseFit(context: Context, useFit: Boolean) {
         update(context) { it.copy(encodeUseFit = useFit) }
     }
@@ -136,11 +143,14 @@ object SettingsStore {
             .putInt(KEY_ENCODE_MODE, next.encodeModeId)
             .putBoolean(KEY_ENCODE_USE_FIT, next.encodeUseFit)
             .putString(KEY_ENCODE_PRESETS, encodePresetsJson(next.encodePresets))
+            .putInt(KEY_DECODE_MODE, next.decodeModeId)
             .apply()
         _settings.value = next
     }
 
     private fun encodeModeOrDefault(modeId: Int): Int = if (modeId in 1..18) modeId else 6
+
+    private fun decodeModeOrDefault(modeId: Int): Int = if (modeId in 0..18) modeId else 0
 
     private fun sanitizePresets(presets: List<EncodePreset>, app: android.content.Context): List<EncodePreset> {
         val out = ArrayList<EncodePreset>()

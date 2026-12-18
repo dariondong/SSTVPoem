@@ -52,6 +52,7 @@ object ReceiverController {
     private const val FAST_COMPLETION_GRACE_MS = 6000L
     private const val FAST_DRAIN_TIMEOUT_MS = 4000L
     private const val DEMO_SILENCE_TAIL_MS = 1800L
+    private const val SESSION_IMAGE_LIMIT = 32
     private const val SPECTRUM_BINS = 128
     private const val WAVEFORM_POINTS = 96
 
@@ -60,6 +61,10 @@ object ReceiverController {
 
     private val _frame = MutableStateFlow<ReceivedFrame?>(null)
     val frame: StateFlow<ReceivedFrame?> = _frame.asStateFlow()
+
+    private val _sessionImages = MutableStateFlow<List<ReceivedImage>>(emptyList())
+    /** Every completed image of the current capture session, in order. */
+    val sessionImages: StateFlow<List<ReceivedImage>> = _sessionImages.asStateFlow()
 
     /** Guards only `current` transitions and state writes; never held while joining. */
     private val lifecycleLock = Any()
@@ -112,6 +117,7 @@ object ReceiverController {
         // Optimistic state so the UI reacts immediately; beginRx() re-publishes it.
         synchronized(lifecycleLock) {
             _frame.value = null
+            _sessionImages.value = emptyList()
             _state.value = ReceiverState(
                 listening = true,
                 demo = false,
@@ -172,6 +178,7 @@ object ReceiverController {
         synchronized(lifecycleLock) {
             current = session
             _frame.value = null
+            _sessionImages.value = emptyList()
             _state.value = ReceiverState(
                 listening = true,
                 demo = true,
@@ -205,11 +212,13 @@ object ReceiverController {
 
     /**
      * Replays a saved receive recording through the same receiver pipeline at
-     * 2× real time so it can be decoded again. Stops RX/TX/demo/replay first and
-     * always starts in Auto (VIS) mode. Replay itself is not recorded again.
+     * 2× real time so it can be decoded again. Stops RX/TX/demo/replay first.
+     * [modeId] is 0 for Auto/VIS or a fixed 1..18 mode for weak-VIS/satellite
+     * audio (the decoder then locks onto line sync instead of a VIS header).
+     * Replay itself is not recorded again.
      */
-    fun startReplay(context: Context, recording: File) {
-        startPlayback(context, recording, replay = true, fast = false)
+    fun startReplay(context: Context, recording: File, modeId: Int = 0) {
+        startPlayback(context, recording, replay = true, fast = false, modeId = modeId)
     }
 
     /**
@@ -217,13 +226,20 @@ object ReceiverController {
      * the decoder can consume it, with no 2×/real-time pacing and no audio
      * output. The same pipeline, telemetry, completion, manual save and optional
      * auto-save apply; the image source is recorded as `FILE`. Fast decode is
-     * never recorded again and always starts in Auto (VIS) mode.
+     * never recorded again. [modeId] is 0 for Auto/VIS or a fixed 1..18 mode,
+     * which also lets a WAV without a usable VIS header decode by line sync.
      */
-    fun startFastDecode(context: Context, audioFile: File) {
-        startPlayback(context, audioFile, replay = false, fast = true)
+    fun startFastDecode(context: Context, audioFile: File, modeId: Int = 0) {
+        startPlayback(context, audioFile, replay = false, fast = true, modeId = modeId)
     }
 
-    private fun startPlayback(context: Context, audioFile: File, replay: Boolean, fast: Boolean) {
+    private fun startPlayback(
+        context: Context,
+        audioFile: File,
+        replay: Boolean,
+        fast: Boolean,
+        modeId: Int = 0,
+    ) {
         val app = context.applicationContext
         appContext = app
 
@@ -237,22 +253,24 @@ object ReceiverController {
         }
         nextRequest()
         wantsCapture = true
-        val session = RxSession(demo = true, initialModeId = 0, appContext = app)
+        val fixedMode = normalizeMode(modeId)
+        val session = RxSession(demo = true, initialModeId = fixedMode, appContext = app)
         session.replay = replay
         session.fast = fast
         session.playbackFile = audioFile
         synchronized(lifecycleLock) {
             current = session
             _frame.value = null
+            _sessionImages.value = emptyList()
             _state.value = ReceiverState(
                 listening = true,
                 demo = true,
                 replay = replay,
                 fast = fast,
                 phase = RxPhase.IDLE,
-                auto = true,
-                modeId = 0,
-                modeName = null,
+                auto = fixedMode == 0,
+                modeId = fixedMode,
+                modeName = if (fixedMode == 0) null else ModeCatalog.name(fixedMode),
                 error = null,
             )
         }
@@ -1096,25 +1114,49 @@ object ReceiverController {
         }
 
         if (completedChanged) {
-            if (fetched != null && status.modeId in 1..18 && SettingsStore.settings.value.autoSave) {
+            if (fetched != null && status.modeId in 1..18) {
                 val modeName = resolvedModeName ?: ModeCatalog.name(status.modeId)
-                ArchiveStore.saveImage(
-                    context = session.appContext,
-                    width = status.width,
-                    height = status.height,
-                    argb = fetched.argb,
+                val source = when {
+                    session.fast -> "FILE"
+                    session.replay -> "REPLAY"
+                    session.demo -> "DEMO"
+                    else -> "RX"
+                }
+                val autoSaved = SettingsStore.settings.value.autoSave
+                if (autoSaved) {
+                    ArchiveStore.saveImage(
+                        context = session.appContext,
+                        width = status.width,
+                        height = status.height,
+                        argb = fetched.argb,
+                        modeId = status.modeId,
+                        modeName = modeName,
+                        complete = status.lastComplete,
+                        durationMs = status.elapsedMs,
+                        snrDb = status.snrDb,
+                        source = source,
+                    )
+                }
+                val snapshot = ReceivedImage(
+                    frame = ReceivedFrame(
+                        seq = fetched.seq,
+                        width = status.width,
+                        height = status.height,
+                        argb = fetched.argb,
+                    ),
                     modeId = status.modeId,
                     modeName = modeName,
                     complete = status.lastComplete,
                     durationMs = status.elapsedMs,
                     snrDb = status.snrDb,
-                    source = when {
-                        session.fast -> "FILE"
-                        session.replay -> "REPLAY"
-                        session.demo -> "DEMO"
-                        else -> "RX"
-                    },
+                    source = source,
+                    autoSaved = autoSaved,
                 )
+                synchronized(lifecycleLock) {
+                    if (current === session && session.running) {
+                        _sessionImages.update { (it + snapshot).takeLast(SESSION_IMAGE_LIMIT) }
+                    }
+                }
             }
             session.lastCompletedSeq = status.completedSeq
             session.completedObservedSeq = status.completedSeq

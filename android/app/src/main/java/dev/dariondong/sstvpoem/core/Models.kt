@@ -30,6 +30,22 @@ data class ReceivedFrame(
     }
 }
 
+/**
+ * A completed (complete or partial) image kept for the current listening /
+ * playback session. This is deliberately separate from the live [ReceivedFrame]
+ * so earlier images survive when the decoder moves on to the next one.
+ */
+data class ReceivedImage(
+    val frame: ReceivedFrame,
+    val modeId: Int,
+    val modeName: String,
+    val complete: Boolean,
+    val durationMs: Long,
+    val snrDb: Float,
+    val source: String,
+    val autoSaved: Boolean,
+)
+
 data class ReceiverState(
     val listening: Boolean = false,
     val demo: Boolean = false,
@@ -76,6 +92,8 @@ data class AppSettings(
     val encodeModeId: Int = 6,
     val encodeUseFit: Boolean = true,
     val encodePresets: List<EncodePreset> = emptyList(),
+    /** Playback/fast/clip decode mode: 0 = Auto/VIS, 1..18 = fixed mode (weak-vis satellite use). */
+    val decodeModeId: Int = 0,
 )
 
 /** A saved encoder configuration: mode + framing + audio output. */

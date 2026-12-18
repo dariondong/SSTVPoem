@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.dariondong.sstvpoem.core.AudioClip
 import dev.dariondong.sstvpoem.core.ClipWaveform
+import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.RecordingItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,6 +48,8 @@ import kotlin.math.max
 @Composable
 fun AudioClipSheet(
     recording: RecordingItem,
+    decodeModeId: Int = 0,
+    onPickMode: () -> Unit = {},
     onDismiss: () -> Unit,
     onDecode: (startMs: Long, endMs: Long) -> Unit,
 ) {
@@ -195,10 +198,16 @@ fun AudioClipSheet(
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "拖两端手柄选区间（≥1 秒）；自动模式从选区下一个 VIS 开始。",
+                    text = "解码模式 · ${if (decodeModeId == 0) "自动 VIS" else ModeCatalog.name(decodeModeId)}",
                     style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
                     modifier = Modifier.weight(1f),
                 )
+                TextAction(
+                    text = "更换",
+                    onClick = onPickMode,
+                    underlined = true,
+                )
+                Spacer(Modifier.width(4.dp))
                 TextAction(
                     text = "全选",
                     onClick = {

@@ -82,12 +82,14 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val state by ReceiverController.state.collectAsStateWithLifecycle()
     val frame by ReceiverController.frame.collectAsStateWithLifecycle()
+    val sessionImages by ReceiverController.sessionImages.collectAsStateWithLifecycle()
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val tx by TransmitController.state.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
     var showModeSheet by rememberSaveable { mutableStateOf(false) }
+    var showSessionSheet by rememberSaveable { mutableStateOf(false) }
     var permissionMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingModeId by rememberSaveable { mutableIntStateOf(0) }
     var manualSavedFrameSeq by remember { mutableLongStateOf(-1L) }
@@ -117,7 +119,10 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 runCatching { AudioImport.importWav(context, uri) }
             }
             result.onSuccess { file ->
-                ReceiverController.startFastDecode(context, file)
+                // Keep a manually selected RX mode: weak-VIS audio must not fall
+                // back to Auto just because it is imported rather than live.
+                val mode = if (!state.auto && state.modeId in 1..18) state.modeId else settings.decodeModeId
+                ReceiverController.startFastDecode(context, file, mode)
                 hapticTap()
             }.onFailure { t ->
                 importError = t.message ?: "无法读取音频文件。"
@@ -469,6 +474,27 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     onClick = { toggleListening() },
                 )
 
+                if (sessionImages.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PixelLabel(cn = "本次接收", en = "THIS PASS")
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "${sessionImages.size} 张",
+                            style = PoemType.tinyCaption,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        TextAction(
+                            text = "查看",
+                            underlined = true,
+                            onClick = { showSessionSheet = true },
+                        )
+                    }
+                }
+
                 Row(
                     Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -555,6 +581,13 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     hapticTap()
                 },
                 onDismiss = { showModeSheet = false },
+            )
+        }
+
+        if (showSessionSheet) {
+            SessionImagesSheet(
+                images = sessionImages,
+                onDismiss = { showSessionSheet = false },
             )
         }
     }

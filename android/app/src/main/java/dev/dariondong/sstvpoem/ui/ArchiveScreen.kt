@@ -47,9 +47,11 @@ import dev.dariondong.sstvpoem.core.ArchiveStore
 import dev.dariondong.sstvpoem.core.AudioClip
 import dev.dariondong.sstvpoem.core.AudioImport
 import dev.dariondong.sstvpoem.core.ExportUtils
+import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.RecordingItem
 import dev.dariondong.sstvpoem.core.RecordingStore
+import dev.dariondong.sstvpoem.core.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,6 +73,10 @@ fun ArchiveScreen(
     val context = LocalContext.current
     val items by ArchiveStore.items.collectAsStateWithLifecycle()
     val recordings by RecordingStore.items.collectAsStateWithLifecycle()
+    val settings by SettingsStore.settings.collectAsStateWithLifecycle()
+    val decodeModeId = settings.decodeModeId
+    val decodeModeLabel = if (decodeModeId == 0) "自动识别 · VIS" else ModeCatalog.name(decodeModeId)
+    var showDecodeModeSheet by remember { mutableStateOf(false) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var recordingsMode by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteRecording by remember { mutableStateOf<RecordingItem?>(null) }
@@ -108,7 +114,7 @@ fun ArchiveScreen(
                 recordingNotice = "无法生成选区 WAV，请调整范围后重试。"
             } else {
                 clipRecording = null
-                ReceiverController.startFastDecode(context, trimmed)
+                ReceiverController.startFastDecode(context, trimmed, decodeModeId)
                 onGoReceive()
             }
         }
@@ -121,7 +127,7 @@ fun ArchiveScreen(
                 runCatching { AudioImport.importWav(context, uri) }
             }
             result.onSuccess { file ->
-                ReceiverController.startFastDecode(context, file)
+                ReceiverController.startFastDecode(context, file, decodeModeId)
                 onGoReceive()
             }.onFailure { t ->
                 importError = t.message ?: "无法读取音频文件。"
@@ -192,6 +198,31 @@ fun ArchiveScreen(
             }
 
             if (recordingsMode) {
+                item(key = "rec-decode-mode") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            PixelLabel(cn = "解码模式", en = "DECODE MODE")
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = decodeModeLabel,
+                                style = PoemType.listTitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            TextAction(
+                                text = "更换",
+                                onClick = { showDecodeModeSheet = true },
+                                underlined = true,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "卫星弱信号/没有 VIS 时选具体模式；快速解码、回放、选段解码和导入都按它。",
+                            style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                        )
+                    }
+                }
                 item(key = "rec-file") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,11 +282,11 @@ fun ArchiveScreen(
                         RecordingRow(
                             item = recording,
                             onFast = {
-                                ReceiverController.startFastDecode(context, recording.file)
+                                ReceiverController.startFastDecode(context, recording.file, decodeModeId)
                                 onGoReceive()
                             },
                             onReplay = {
-                                ReceiverController.startReplay(context, recording.file)
+                                ReceiverController.startReplay(context, recording.file, decodeModeId)
                                 onGoReceive()
                             },
                             onClip = { clipRecording = recording },
@@ -372,8 +403,23 @@ fun ArchiveScreen(
         clipRecording?.let { recording ->
             AudioClipSheet(
                 recording = recording,
+                decodeModeId = decodeModeId,
+                onPickMode = { showDecodeModeSheet = true },
                 onDismiss = { clipRecording = null },
                 onDecode = { startMs, endMs -> decodeClip(recording, startMs, endMs) },
+            )
+        }
+
+        if (showDecodeModeSheet) {
+            ModePickerSheet(
+                selectedModeId = decodeModeId,
+                allowAuto = true,
+                title = "解码模式",
+                onSelect = { id ->
+                    SettingsStore.setDecodeModeId(context, id)
+                    showDecodeModeSheet = false
+                },
+                onDismiss = { showDecodeModeSheet = false },
             )
         }
 
