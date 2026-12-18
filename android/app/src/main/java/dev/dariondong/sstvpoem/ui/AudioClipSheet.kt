@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -86,7 +87,19 @@ fun AudioClipSheet(
         enLabel = "CLIP DECODE",
         onDismiss = onDismiss,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 380.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
             Text(
                 text = "${dateTimeStamp(recording.createdAtMs)} · ${clockStamp(durationMs)} · ${formatBytes(recording.sizeBytes)}",
                 style = PoemType.meta.copy(fontSize = 11.sp),
@@ -210,6 +223,7 @@ fun AudioClipSheet(
             if (error != null) {
                 Spacer(Modifier.height(6.dp))
                 NoticeStrip(message = error!!)
+            }
             }
             Spacer(Modifier.height(8.dp))
             PrimaryAction(
