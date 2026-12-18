@@ -7,7 +7,7 @@ SSTVPoem is released under the GNU General Public License v3.0 or later (see
 
 | Crate | Use | License |
 |---|---|---|
-| [`sstv` 0.1.x](https://github.com/unexcellent/sstv) | VIS detection, streaming SSTV decoder, tone encoder and synthesizer | MIT (copy in `licenses/sstv-MIT.txt`) |
+| [`sstv` 0.1.x](https://github.com/unexcellent/sstv) | VIS detection, streaming SSTV decoder, tone encoder and synthesizer | MIT (copy in `licenses/sstv-MIT.txt`); vendored at `rust/vendor/sstv` with a VIS-boundary patch, see `rust/vendor/sstv/README-SSTVPOEM.md` |
 | [`jni`](https://github.com/jni-rs/jni-rs) | JNI bridge | MIT / Apache-2.0 |
 | [`rustfft`](https://github.com/ejmahler/RustFFT) | Spectrum analysis for the waterfall | MIT / Apache-2.0 |
 | [`serde_json`](https://github.com/serde-rs/json) | Status JSON | MIT / Apache-2.0 |

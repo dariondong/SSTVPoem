@@ -58,7 +58,8 @@ fork builds as updates to the official app.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it exercises
    manual mid-image and final saves, the standard canvas editor (text sheet,
    selected-object box/drag, base zoom, arrow/brush, undo/redo, save as new
-   item), recordings fast decode + 2× replay, a post-mic recordings-list
+   item), recording export to `Download/SSTVPoem`, range-clip selection and
+   decode, recordings fast decode + 2× replay, a post-mic recordings-list
    check, encoder preset save/load, editable encode records (reopen the same
    document and a saved record, also after restarting), direct WAV save to
    `Download/SSTVPoem` plus share, and the About auto-update check. The system

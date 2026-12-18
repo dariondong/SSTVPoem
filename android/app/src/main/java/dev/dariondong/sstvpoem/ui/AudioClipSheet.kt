@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -29,7 +32,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.dariondong.sstvpoem.core.AudioClip
@@ -51,7 +53,6 @@ fun AudioClipSheet(
     onDismiss: () -> Unit,
     onDecode: (startMs: Long, endMs: Long) -> Unit,
 ) {
-    val context = LocalContext.current
     var waveform by remember { mutableStateOf<ClipWaveform?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -96,7 +97,7 @@ fun AudioClipSheet(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(132.dp)
+                    .height(104.dp)
                     .background(Wash)
                     .border(1.dp, Ink),
             ) {
@@ -193,8 +194,8 @@ fun AudioClipSheet(
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "拖两端手柄选区间；至少 1 秒。",
-                    style = PoemType.meta.copy(fontSize = 11.sp),
+                    text = "拖两端手柄选区间（≥1 秒）；自动模式从选区下一个 VIS 开始。",
+                    style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
                     modifier = Modifier.weight(1f),
                 )
                 TextAction(
@@ -210,11 +211,6 @@ fun AudioClipSheet(
                 Spacer(Modifier.height(6.dp))
                 NoticeStrip(message = error!!)
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "全速解码选区；自动模式会从选区里下一个 VIS 头开始出图。",
-                style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
-            )
             Spacer(Modifier.height(8.dp))
             PrimaryAction(
                 text = "解码选区",
