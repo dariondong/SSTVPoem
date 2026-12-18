@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,11 +44,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.ArchiveItem
 import dev.dariondong.sstvpoem.core.ArchiveStore
+import dev.dariondong.sstvpoem.core.AudioClip
 import dev.dariondong.sstvpoem.core.AudioImport
+import dev.dariondong.sstvpoem.core.ExportUtils
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.RecordingItem
 import dev.dariondong.sstvpoem.core.RecordingStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,7 +75,44 @@ fun ArchiveScreen(
     var recordingsMode by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteRecording by remember { mutableStateOf<RecordingItem?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var recordingNotice by remember { mutableStateOf<String?>(null) }
+    var clipRecording by remember { mutableStateOf<RecordingItem?>(null) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(recordingNotice) {
+        if (recordingNotice != null) {
+            delay(6500)
+            recordingNotice = null
+        }
+    }
+
+    fun exportRecording(item: RecordingItem) {
+        coroutineScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching { ExportUtils.saveWavToDownloads(context.applicationContext, item.file) }.getOrNull()
+            }
+            recordingNotice = if (path != null) "已导出到 $path" else "导出失败，请重试。"
+        }
+    }
+
+    fun shareRecording(item: RecordingItem) {
+        ExportUtils.shareFile(context, item.file, "audio/wav", "分享 SSTV 录音")
+    }
+
+    fun decodeClip(item: RecordingItem, startMs: Long, endMs: Long) {
+        coroutineScope.launch {
+            val trimmed = withContext(Dispatchers.IO) {
+                runCatching { AudioClip.trimToCache(context.applicationContext, item.file, startMs, endMs) }.getOrNull()
+            }
+            if (trimmed == null) {
+                recordingNotice = "无法生成选区 WAV，请调整范围后重试。"
+            } else {
+                clipRecording = null
+                ReceiverController.startFastDecode(context, trimmed)
+                onGoReceive()
+            }
+        }
+    }
 
     fun importAudio(uri: Uri) {
         importError = null
@@ -217,6 +258,9 @@ fun ArchiveScreen(
                                 ReceiverController.startReplay(context, recording.file)
                                 onGoReceive()
                             },
+                            onClip = { clipRecording = recording },
+                            onExport = { exportRecording(recording) },
+                            onShare = { shareRecording(recording) },
                             onDelete = { pendingDeleteRecording = recording },
                         )
                     }
@@ -315,6 +359,24 @@ fun ArchiveScreen(
             }
         }
 
+        if (recordingNotice != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                NoticeStrip(message = recordingNotice!!)
+            }
+        }
+
+        clipRecording?.let { recording ->
+            AudioClipSheet(
+                recording = recording,
+                onDismiss = { clipRecording = null },
+                onDecode = { startMs, endMs -> decodeClip(recording, startMs, endMs) },
+            )
+        }
+
         pendingDeleteRecording?.let { recording ->
             PoemConfirmDialog(
                 title = "删除这段录音？",
@@ -335,6 +397,9 @@ private fun RecordingRow(
     item: RecordingItem,
     onFast: () -> Unit,
     onReplay: () -> Unit,
+    onClip: () -> Unit,
+    onExport: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -377,6 +442,28 @@ private fun RecordingRow(
             TextAction(
                 text = "回放 2×",
                 onClick = onReplay,
+                underlined = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            TextAction(
+                text = "选段解码",
+                onClick = onClip,
+                underlined = true,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextAction(
+                text = "导出",
+                onClick = onExport,
+                underlined = true,
+            )
+            Spacer(Modifier.width(16.dp))
+            TextAction(
+                text = "分享",
+                onClick = onShare,
                 underlined = true,
             )
         }

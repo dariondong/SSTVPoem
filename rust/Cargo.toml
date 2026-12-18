@@ -31,3 +31,8 @@ required-features = ["host-tools"]
 [profile.release]
 opt-level = 3
 lto = false
+
+# Vendored sstv 0.1.2 with VIS-boundary detection added for back-to-back
+# continuous images (see vendor/sstv/README-SSTVPOEM.md).
+[patch.crates-io]
+sstv = { path = "vendor/sstv" }

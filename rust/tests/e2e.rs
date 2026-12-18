@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use sstv::{ms, Hz, Synthesizer, Tone};
+use sstv::{ms, Decoder, Event, Hz, Mode as SstvMode, Synthesizer, Tone};
 
 use sstvpoem_core::{Encoder, ImageCopy, Receiver};
 
@@ -572,5 +572,136 @@ fn telemetry_is_live_before_any_image() {
         wave_peak > 0.3,
         "scope waveform should be alive, peak {wave_peak}"
     );
+    receiver.shutdown();
+}
+
+/// Length of the VOX + VIS + leading-sync header for a mode at [RATE].
+fn header_samples(mode: SstvMode) -> usize {
+    mode.header_tones()
+        .map(|tone| (tone.duration.ns() * u64::from(RATE) / 1_000_000_000) as usize)
+        .sum()
+}
+
+fn decoder_events(samples: &[i16], mode: SstvMode) -> Vec<Event> {
+    Decoder::from_samples(mode, samples.iter().copied(), RATE)
+        .events()
+        .collect()
+}
+
+fn image_start_count(events: &[Event]) -> usize {
+    events
+        .iter()
+        .filter(|event| matches!(event, Event::ImageStart(_)))
+        .count()
+}
+
+fn image_end_flags(events: &[Event]) -> Vec<bool> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::ImageEnd { complete } => Some(*complete),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn vis_boundary_cuts_a_truncated_image_in_auto_mode() {
+    let (width, height) = (320, 240);
+    let pixels = test_image(width, height);
+    let (a, _) = encode_image(6, width, height, &pixels);
+    let (b, _) = encode_image(6, width, height, &pixels);
+    let header = header_samples(SstvMode::Robot36);
+    // Truncate A to about one third of its image data, then start B's full
+    // VOX/VIS/image stream with no explicit clue that A was cut.
+    let cut = header + (a.len() - header) / 3;
+    let mut stream = a[..cut].to_vec();
+    stream.extend_from_slice(&b);
+    stream.extend(std::iter::repeat_n(0i16, RATE as usize));
+
+    let events = decoder_events(&stream, SstvMode::Auto);
+    assert_eq!(
+        image_start_count(&events),
+        2,
+        "expected two acquired images"
+    );
+    assert_eq!(
+        image_end_flags(&events),
+        vec![false, true],
+        "the truncated image must end incomplete and the next image complete"
+    );
+}
+
+#[test]
+fn manual_midstream_acquisition_is_cut_at_the_next_vis() {
+    let (width, height) = (320, 240);
+    let pixels = test_image(width, height);
+    let (a, _) = encode_image(6, width, height, &pixels);
+    let (b, _) = encode_image(6, width, height, &pixels);
+    let header = header_samples(SstvMode::Robot36);
+    // Tune in a quarter of the way through A's image data, with no VIS for A.
+    let start = header + (a.len() - header) / 4;
+    let mut stream = a[start..].to_vec();
+    stream.extend_from_slice(&b);
+    stream.extend(std::iter::repeat_n(0i16, RATE as usize));
+
+    let events = decoder_events(&stream, SstvMode::Robot36);
+    assert_eq!(
+        image_start_count(&events),
+        2,
+        "expected partial A and full B"
+    );
+    assert_eq!(
+        image_end_flags(&events),
+        vec![false, true],
+        "the midstream image must be cut before B's VIS, not absorb B's rows"
+    );
+}
+
+#[test]
+fn auto_midstream_waits_for_the_next_vis() {
+    let (width, height) = (320, 240);
+    let pixels = test_image(width, height);
+    let (a, _) = encode_image(6, width, height, &pixels);
+    let (b, _) = encode_image(6, width, height, &pixels);
+    let header = header_samples(SstvMode::Robot36);
+    // Auto mode has no mode information for a mid-image entry; it must skip A
+    // and decode the next complete image at its VIS.
+    let start = header + (a.len() - header) / 4;
+    let mut stream = a[start..].to_vec();
+    stream.extend_from_slice(&b);
+    stream.extend(std::iter::repeat_n(0i16, RATE as usize));
+
+    let events = decoder_events(&stream, SstvMode::Auto);
+    assert_eq!(image_start_count(&events), 1);
+    assert_eq!(image_end_flags(&events), vec![true]);
+}
+
+#[test]
+fn receiver_keeps_both_images_when_a_truncated_image_is_followed_by_another() {
+    let (width, height) = (320, 240);
+    let pixels = test_image(width, height);
+    let (a, _) = encode_image(6, width, height, &pixels);
+    let (b, _) = encode_image(6, width, height, &pixels);
+    let header = header_samples(SstvMode::Robot36);
+    let cut = header + (a.len() - header) / 3;
+    let mut stream = a[..cut].to_vec();
+    stream.extend_from_slice(&b);
+
+    let receiver = Receiver::new(RATE, 0).expect("auto receiver");
+    feed_all(&receiver, &stream);
+    feed_tail(&receiver);
+    let done = wait_for(
+        &receiver,
+        Duration::from_secs(40),
+        "both images after a truncated first image",
+        |value| value["completedSeq"].as_u64() == Some(2),
+    );
+    assert_eq!(done["phase"].as_str(), Some("complete"), "status: {done}");
+    assert_eq!(done["modeId"], 6);
+    assert_eq!(done["rows"], 240);
+    assert_eq!(done["lastComplete"], true);
+    let received = copied_image(&receiver, width, height);
+    assert_similar(&pixels, &received, 16.0);
     receiver.shutdown();
 }

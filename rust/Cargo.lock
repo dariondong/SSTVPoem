@@ -347,8 +347,6 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 [[package]]
 name = "sstv"
 version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2980fd4bb5e90d4b4faf16a9232ce42a7cf9354c1cd7b3117146ec67542a496"
 dependencies = [
  "libm",
 ]
