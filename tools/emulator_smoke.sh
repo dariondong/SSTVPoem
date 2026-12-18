@@ -232,6 +232,40 @@ if tap_by_text "录音"; then
   sleep 2
   shot 06b-recordings.png
   capture_ui screens/ui-recordings.xml
+  # Export the recording WAV into Download/SSTVPoem, then decode a range.
+  if tap_by_text "导出"; then
+    sleep 4
+    shot 06b1-recording-exported.png
+    capture_ui screens/ui-recording-exported.xml
+    adb shell ls -l /sdcard/Download/SSTVPoem > screens/recording-export-dir.txt 2>&1 || true
+  else
+    echo "recording export action not found"
+  fi
+  if tap_by_text "选段解码"; then
+    sleep 2
+    shot 06b2-clip-sheet.png
+    capture_ui screens/ui-clip-sheet.xml
+    if tap_by_text "全选"; then
+      sleep 1
+    fi
+    if tap_by_text "解码选区"; then
+      sleep 1
+      shot 06b3-clip-start.png
+      sleep 8
+      shot 06b4-clip-complete.png
+      capture_ui screens/ui-clip-complete.xml
+    else
+      echo "clip decode action not found"
+    fi
+    # Return to Archive → 录音 for the full-range fast decode path.
+    adb shell input tap 675 2280
+    sleep 2
+    if tap_by_text "录音"; then
+      sleep 2
+    fi
+  else
+    echo "clip decode action not found"
+  fi
   if tap_by_text "快速解码"; then
     sleep 1
     shot 06c-fast-start.png
