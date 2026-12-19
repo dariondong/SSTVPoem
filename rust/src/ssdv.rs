@@ -13,8 +13,6 @@
 //! missing packets still decode to a JPEG with grey blocks; a file/demo end
 //! finalises the last image as incomplete.
 
-#![allow(unsafe_code)]
-
 use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::io::Cursor;
@@ -305,7 +303,7 @@ fn decode_jpeg_argb(jpeg: &[u8]) -> Option<(usize, usize, Vec<i32>)> {
             if pixels.len() < count * 3 {
                 return None;
             }
-            for rgb in pixels[..count * 3].chunks_exact(3) {
+            for rgb in pixels[..count * 3].as_chunks::<3>().0 {
                 argb.push(
                     0xFF00_0000u32 as i32
                         | (i32::from(rgb[0]) << 16)
