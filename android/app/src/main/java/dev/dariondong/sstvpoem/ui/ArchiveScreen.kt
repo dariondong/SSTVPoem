@@ -121,7 +121,7 @@ fun ArchiveScreen(
         importError = null
         coroutineScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { AudioImport.importWav(context, uri) }
+                runCatching { AudioImport.importAudio(context, uri) }
             }
             result.onSuccess { file ->
                 // No recording metadata for an imported WAV: follow the
@@ -206,7 +206,7 @@ fun ArchiveScreen(
                                 Text("本地音频", style = PoemType.listTitle)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "选择 WAV，全速解码，不播放声音。",
+                                    "选择 WAV / MP3，全速解码，不播放声音。",
                                     style = PoemType.listSubtitle.copy(fontSize = 11.sp, lineHeight = 16.sp),
                                 )
                             }
@@ -223,7 +223,7 @@ fun ArchiveScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "选择 WAV",
+                                    text = "选择音频",
                                     style = PoemType.button.copy(
                                         color = Paper,
                                         fontSize = 12.sp,

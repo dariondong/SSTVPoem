@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 import dev.dariondong.sstvpoem.R
 
 /*
- * SITV Poem design tokens.
+ * SSTVpoem design tokens.
  *
  * Structure: Swiss International Style — white paper, black ink, one signal red,
  * strict rules. Surface: pixel language — Silkscreen for Latin display/labels,

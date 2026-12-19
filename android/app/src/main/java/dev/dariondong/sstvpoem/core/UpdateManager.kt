@@ -81,7 +81,7 @@ data class UpdateState(
  *  - [downloadUpdate] streams the APK to `filesDir/updates/`, verifies the
  *    SHA-256 from the release, then exposes [UpdatePhase.READY].
  *  - [install] asks Android's package installer to install it. The first time,
- *    the user must allow "install unknown apps" for SITV Poem; this method opens
+ *    the user must allow "install unknown apps" for SSTVpoem; this method opens
  *    that settings page and returns [InstallOutcome.NEEDS_PERMISSION].
  *
  * Network is used only here. No account, token, analytics or audio/image data
@@ -92,7 +92,7 @@ object UpdateManager {
 
     private const val API_LATEST =
         "https://api.github.com/repos/dariondong/SSTVPoem/releases/latest"
-    private const val TAG = "SITVPoemUpdate"
+    private const val TAG = "SSTVpoemUpdate"
     private const val UPDATE_DIR = "updates"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -182,7 +182,7 @@ object UpdateManager {
                 if (!expected.equals(actual, ignoreCase = true)) {
                     throw UpdateException("更新包 SHA-256 校验失败，已丢弃，请重试。")
                 }
-                val targetName = File(release.apkName).name.ifBlank { "SITVPoem-update.apk" }
+                val targetName = File(release.apkName).name.ifBlank { "SSTVpoem-update.apk" }
                 val target = File(dir, targetName)
                 if (target.exists()) target.delete()
                 if (!temp.renameTo(target)) {
@@ -404,7 +404,7 @@ object UpdateManager {
             return UpdateRelease(
                 tagName = tag,
                 versionName = versionName,
-                title = meta?.title?.ifBlank { "SITV Poem $tag" } ?: "SITV Poem $tag",
+                title = meta?.title?.ifBlank { "SSTVpoem $tag" } ?: "SSTVpoem $tag",
                 notes = meta?.notes.orEmpty().take(MAX_NOTES_CHARS),
                 publishedAt = meta?.updatedAt.orEmpty(),
                 htmlUrl = "https://github.com/dariondong/SSTVPoem/releases/tag/$tag",
@@ -515,7 +515,7 @@ object UpdateManager {
         )
     }
 
-    private fun userAgent(): String = "SITVPoem/${BuildConfig.VERSION_NAME} (Android)"
+    private fun userAgent(): String = "SSTVpoem/${BuildConfig.VERSION_NAME} (Android)"
 
     private fun httpGetText(url: String, accept: String): String {
         var connection: HttpURLConnection? = null

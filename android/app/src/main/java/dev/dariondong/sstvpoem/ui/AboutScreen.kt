@@ -98,7 +98,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     fun copyDiagnostics() {
         val text = buildString {
-            appendLine("SITV Poem v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})")
+            appendLine("SSTVpoem v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
@@ -108,7 +108,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         runCatching {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("SITV Poem diagnostics", text))
+            clipboard?.setPrimaryClip(ClipData.newPlainText("SSTVpoem diagnostics", text))
         }
         copied = true
     }
@@ -236,7 +236,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "SITV Poem 图标",
+                        contentDescription = "SSTVpoem 图标",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -246,12 +246,12 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     PixelLabel(cn = "关于", en = "ABOUT")
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "SITV POEM",
+                        text = "SSTVPOEM",
                         style = PoemType.wordmark.copy(fontSize = 20.sp, lineHeight = 24.sp),
                         maxLines = 1,
                     )
                     Spacer(Modifier.height(7.dp))
-                    Text("SLOW IMAGE · 接收与编码", style = PoemType.subtitle)
+                    Text("SLOW SCAN TELEVISION · 接收与编码", style = PoemType.subtitle)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "v${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE}",
@@ -451,7 +451,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             // 04 — licences + credits.
             AboutSection("04", "许可与致谢", "LICENSES")
             Text(
-                text = "SITV Poem 以 GPL-3.0-or-later 发布。",
+                text = "SSTVpoem 以 GPL-3.0-or-later 发布。",
                 style = PoemType.bodySmall.copy(lineHeight = 21.sp),
             )
             Spacer(Modifier.height(6.dp))
@@ -482,7 +482,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Rule()
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "SITV POEM  /  GPL-3.0-or-later",
+                text = "SSTVPOEM  /  GPL-3.0-or-later",
                 style = PoemType.tinyCaption.copy(letterSpacing = 0.3.sp),
             )
             Spacer(Modifier.height(18.dp))

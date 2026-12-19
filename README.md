@@ -1,8 +1,8 @@
-# SITV Poem
+# SSTVpoem
 
-**SLOW IMAGE.**
+**SLOW SCAN TELEVISION.**
 
-SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）终端：从电台的音频里一行一行地还原图像，也把相册里的照片编码成标准 SSTV 音频，交给电台发出去。
+SSTVpoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）终端：从电台的音频里一行一行地还原图像，也把相册里的照片编码成标准 SSTV 音频，交给电台发出去。
 
 界面是白底、黑字、一个信号红的瑞士国际主义版式；标题、标签、数字、图表和图标用像素语言重画。没有暗色仪表盘、没有渐变玻璃、没有“AI 味”。
 
@@ -68,10 +68,10 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 |---|---|---|
 | ![Encoder presets](docs/screenshots/presets.png) | ![WAV saved](docs/screenshots/wav-saved.png) | ![Relaunch](docs/screenshots/relaunch-encode.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`系统分享面板`、`本次接收` 来自 v0.8.0；`选段解码 · 更换模式` 来自 v0.9.0；统一画布（文字旋转/裁剪/旋转/橡皮）、原地输入与 SITV Poem / SLOW IMAGE 品牌来自 v0.10.0。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`系统分享面板`、`本次接收` 来自 v0.8.0；`选段解码 · 更换模式` 来自 v0.9.0；统一画布（文字旋转/裁剪/旋转/橡皮）、原地输入与 SSTVpoem / SLOW SCAN TELEVISION 品牌来自 v0.10.0。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
 
 <p align="center">
-  <img src="assets/test_card@3x.png" alt="SITV Poem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SITVPOEM" width="440">
+  <img src="assets/test_card@3x.png" alt="SSTVpoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
   <br>
   <sub>内置测试卡 <code>assets/test_card.png</code>（320×240；截图是 3× 最近邻放大）</sub>
 </p>
@@ -83,7 +83,7 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 - 20 种模拟 SSTV 模式：Dayton 标准 18 种（Scottie S1 / S2 / DX、Martin M1 / M2、Robot 36 / 72、Wrasse SC2-180、Pasokon P3 / P5 / P7、PD-50 / 90 / 120 / 160 / 180 / 240 / 290）+ Martin M3（VIS 36）与 Martin M4（VIS 32）两种扩展模式。
 - **VIS 自动识别**（Even parity 校验）；也可手动锁定某个模式，用于校准头被噪声淹没或中途切入的情况。
 - **实时图像**：每解码完一行就显示；竖线标记当前扫描位置；完成后保留在图像台；丢信号时按不完整图像处理。
-- **连续图／中途切入切帧**：接收端在每行解码前检查下一张的 VIS 前导；如果下一张 VIS 在本张预计结束之前出现，就把当前图切成 `incomplete` 并从该 VIS 精确起下一张，不再把下一张的 VOX/VIS 当作上一张的行数据。自动模式中途切入时没有第一张 VIS，会等下一张完整图（不会乱拼）；手动模式中途切入可保留残缺第一张，并在下一张 VIS 处切开。**弱卫星信号时 VIS 码位可能失效**：手动（已知模式）模式下还会检测 VOX/leader/break/leader/起始位前导，即使 VIS 码/校验位读不出，也能在前导处切帧；随后按行同步锁定下一张。自动模式因为必须读 VIS 才能确定模式，仍要求有效 VIS；弱信号请手动选模式。解码库为此使用仓库内补丁版 `sstv`（见 `rust/vendor/sstv/README-SITVPOEM.md`）。
+- **连续图／中途切入切帧**：接收端在每行解码前检查下一张的 VIS 前导；如果下一张 VIS 在本张预计结束之前出现，就把当前图切成 `incomplete` 并从该 VIS 精确起下一张，不再把下一张的 VOX/VIS 当作上一张的行数据。自动模式中途切入时没有第一张 VIS，会等下一张完整图（不会乱拼）；手动模式中途切入可保留残缺第一张，并在下一张 VIS 处切开。**弱卫星信号时 VIS 码位可能失效**：手动（已知模式）模式下还会检测 VOX/leader/break/leader/起始位前导，即使 VIS 码/校验位读不出，也能在前导处切帧；随后按行同步锁定下一张。自动模式因为必须读 VIS 才能确定模式，仍要求有效 VIS；弱信号请手动选模式。解码库为此使用仓库内补丁版 `sstv`（见 `rust/vendor/sstv/README-SSTVPOEM.md`）。
 - **弱信号 / 录音模式继承**：模式在 `接收` 页选择，实时守听直接使用。每段自动录音在收尾时记住这次接收会话的模式（自动 VIS 或固定 1–20）；档案里 `快速解码`、`回放 2×` 直接用这段录音自己的模式，不再在录音列表顶部放一个全局解码模式选择器。弱 VIS 时用固定模式录下的卫星过境，回放时会自动按同一模式走行同步。`选段解码` 弹层会显示这段录音的模式，并可临时 `更换`（选段解码使用新模式；同时写回这段录音，后续快速/回放沿用）。`选择 WAV` 导入没有录音元数据，跟随当前手动 RX 模式，否则自动。固定模式从行同步锁定，不要求 VIS。
 - **实时音频示波**：未收到图像时显示真实输入波形；20 Hz 更新，量化到像素点阵。
 - **纸上瀑布**：600–2800 Hz，128 个频点；墨色印刷式色阶；1.2 / 1.5 / 1.9 / 2.3 kHz 刻度，1.9 kHz 用红色标记。
@@ -107,15 +107,15 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 - 支持全部 20 种模式，显示真实总时长（含 VIS/引导头）与 VIS 码。
 - **编码预设**：把当前“模式 + 留边/裁切 + 音频输出”存为命名预设，最多 20 套；编码页顶部预设条一键载入，`管理预设` 弹层可保存 / 载入 / 删除。`模式`与`构图`的选择会自动记住（重启后仍保留），输出设备沿用原设置；保存的第二套预设会以 `预设 2` 命名，方便区分不同电台/模式组合。
 - **实时播放**：48 kHz 单声道 16-bit，AudioTrack 流式播放；逐块进度显示；可停止；播放结束时给出完整时长。
-- **保存 / 分享 WAV**：48 kHz / 16-bit / 单声道 RIFF WAVE。`保存 WAV` 直接写入公共目录 `Download/SITVPoem/`（MediaStore，无需存储权限），界面会显示保存路径；`分享 WAV` 经系统分享面板发送。模拟器实测生成 `SITVPoem_Robot-36_<时间>.wav` 并写入下载目录/调起分享面板。
+- **保存 / 分享 WAV**：48 kHz / 16-bit / 单声道 RIFF WAVE。`保存 WAV` 直接写入公共目录 `Download/SSTVpoem/`（MediaStore，无需存储权限），界面会显示保存路径；`分享 WAV` 经系统分享面板发送。模拟器实测生成 `SSTVpoem_Robot-36_<时间>.wav` 并写入下载目录/调起分享面板。
 - 音频输出设备选择（系统默认 / 耳机 / USB 声卡等）；播放前会先彻底停止守听和演示，避免边录边放。
 - 明确的硬件提示：将手机音频输出接到电台 MIC 输入，由电台完成发射；应用本身不产生射频。
 
 ### 03 档案
 
 - 顶部 `图像 / 录音` 分类。图像接收完成后由接收页底部的“保存图像”手动存档（默认）；设置中可开启“自动保存收到的图像”。接收途中也可“保存当前”半程画面，存为未完成档案，原接收不中断。文件名带时间戳与模式 ID。
-- 图像视图：两列 contact sheet；`全部 / 收藏` 筛选；保存 PNG 到 `Pictures/SITVPoem`；系统分享；删除。
-- 录音视图：不再有全局 `解码模式` 选择行。每段录音的元信息里带接收模式（`自动 VIS` 或具体模式）；`快速解码`（全速）、`回放 2×`（2 倍速）直接使用录音自己的模式。`选段解码` 打开波形双柄选区，弹层显示本段模式并可 `更换`（更换会写回录音）；`导出`（写入 `Download/SITVPoem/`）、`分享`（系统分享面板，FileProvider 已放行 `files/recordings`）；`本地音频` 可导入本机 WAV 全速解码（跟随当前手动 RX 模式，否则自动）；单段删除；也可在设置中清空全部录音。导出的文件是原始录音 WAV。
+- 图像视图：两列 contact sheet；`全部 / 收藏` 筛选；保存 PNG 到 `Pictures/SSTVpoem`；系统分享；删除。
+- 录音视图：不再有全局 `解码模式` 选择行。每段录音的元信息里带接收模式（`自动 VIS` 或具体模式）；`快速解码`（全速）、`回放 2×`（2 倍速）直接使用录音自己的模式。`选段解码` 打开波形双柄选区，弹层显示本段模式并可 `更换`（更换会写回录音）；`导出`（写入 `Download/SSTVpoem/`）、`分享`（系统分享面板，FileProvider 已放行 `files/recordings`）；`本地音频` 可导入本机 WAV 全速解码（跟随当前手动 RX 模式，否则自动）；单段删除；也可在设置中清空全部录音。导出的文件是原始录音 WAV。
 - 详情页：大图、模式/VIS/尺寸/时长/信噪比/来源/完整状态；可编辑呼号、频率（MHz）、备注；收藏。
 - **标准画布编辑**：详情页 `编辑图像` 进入标准画布，可叠加多段可缩放/拖动/旋转文字、箭头、方框与涂鸦，使用橡皮、裁剪与 90° 旋转；文字原地输入并实时预览；保存时另存为新档案（原图不动），保留模式、呼号、频率、备注与收藏状态；来源标记为“图像编辑”。
 - 备注自动保存：点击“保存修改”或离开页面（系统返回）都会落盘；状态会在下一次解码完成时自动整理。
@@ -125,7 +125,7 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 
 - 接收设备、音频输出设备（实时枚举，插拔后重新打开列表刷新）。
 - 优先未处理音频、保持屏幕常亮、触感反馈、自动保存收到的图像（默认关闭）、接收时自动录音（默认开启）。
-- 清空档案 / 清空录音（二次确认）、存储占用、关于 SITV Poem（版本、应用内更新、隐私、许可、源码与问题反馈）。
+- 清空档案 / 清空录音（二次确认）、存储占用、关于 SSTVpoem（版本、应用内更新、隐私、许可、源码与问题反馈）。
 - 设备选择通过自绘底部弹层完成，方形边角、白底、1dp 墨线；没有 Material 默认的圆角卡片。
 
 ### 05 更新与隐私
@@ -150,7 +150,7 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 1. 选择图像与模式（Robot 36 适合测试，PD-120 / PD-180 常用于 ISS 活动，Martin M1 / Scottie S1 是 HF 上的常见模式）。
 2. 把手机音频输出（耳机口或 USB 声卡）接到电台的 MIC 输入。推荐先调低电台 MIC 增益，再用示波/另一台接收机确认不过载。
 3. 点 `播放编码音频`，电台开 VOX 或手动 PTT。发射结束后停止播放。
-4. 也可以 `保存 WAV`（到 `Download/SITVPoem/`）或 `分享 WAV`，用其他设备或软件播放；WAV 的音量需要匹配电台输入电平。
+4. 也可以 `保存 WAV`（到 `Download/SSTVpoem/`）或 `分享 WAV`，用其他设备或软件播放；WAV 的音量需要匹配电台输入电平。
 5. 应用不控制 PTT，也不发射射频；没有连接电台时它只是一个音频发生器。
 
 ## 支持的模式
@@ -169,7 +169,7 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 | 8 | Wrasse SC2-180 | 55 | 320×256 | 184 s | | 17 | PD-240 | 97 | 640×496 | 250 s |
 | 9 | Pasokon P3 | 113 | 640×496 | 205 s | | 18 | PD-290 | 94 | 800×616 | 290 s |
 
-解码与编码的时序、VIS 与同步由 MIT 许可的 [`sstv`](https://github.com/unexcellent/sstv) crate 实现（Dayton/N7CXI 规格；其测试覆盖真实 ISS 录音）。SITV Poem 使用仓库内 `rust/vendor/sstv` 的 0.1.2 补丁版：增加了 VIS 边界前瞻切帧，用于截断/中途切入时不把下一张的 VOX/VIS 吃进上一张；补丁说明见 [`README-SITVPOEM.md`](rust/vendor/sstv/README-SITVPOEM.md)。SITV Poem 在其上实现了流式接收引擎、JNI、频谱/波形/电平等实时遥测、编码器流式读取与线程安全句柄。
+解码与编码的时序、VIS 与同步由 MIT 许可的 [`sstv`](https://github.com/unexcellent/sstv) crate 实现（Dayton/N7CXI 规格；其测试覆盖真实 ISS 录音）。SSTVpoem 使用仓库内 `rust/vendor/sstv` 的 0.1.2 补丁版：增加了 VIS 边界前瞻切帧，用于截断/中途切入时不把下一张的 VOX/VIS 吃进上一张；补丁说明见 [`README-SSTVPOEM.md`](rust/vendor/sstv/README-SSTVPOEM.md)。SSTVpoem 在其上实现了流式接收引擎、JNI、频谱/波形/电平等实时遥测、编码器流式读取与线程安全句柄。
 
 ## 下载与安装
 
@@ -183,8 +183,8 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 | `SSTVPoem-vX.Y.Z-universal.apk` | 不确定架构时的通用包 |
 
 - 每个 APK 旁都有同名 `.sha256`，另附汇总 `SHA256SUMS`。校验示例：`sha256sum -c SSTVPoem-vX.Y.Z-arm64-v8a.apk.sha256`。
-- 发布文件名与应用包名 `dev.dariondong.sstvpoem` 沿用 `SSTVPoem`，以保证已有安装能覆盖升级、旧版应用内更新能继续找到新版；安装后的应用名、界面字标、测试卡、导出目录、文档与通知均为 **SITV Poem / SLOW IMAGE**。
-- 最低 Android 10（API 29）。v0.1.0 没有应用内更新；若仍在用 0.1.0，请手动安装一次 0.2.0 或更高版本，之后可在 `设置 → 关于 SITV Poem` 内更新。
+- 发布文件名与应用包名 `dev.dariondong.sstvpoem` 沿用 `SSTVPoem`，以保证已有安装能覆盖升级、旧版应用内更新能继续找到新版；安装后的应用名、界面字标、测试卡、导出目录、文档与通知均为 **SSTVpoem / SLOW SCAN TELEVISION**。
+- 最低 Android 10（API 29）。v0.1.0 没有应用内更新；若仍在用 0.1.0，请手动安装一次 0.2.0 或更高版本，之后可在 `设置 → 关于 SSTVpoem` 内更新。
 - APK 由仓库的 GitHub Actions 构建，并用发布密钥签名（APK Signature Scheme v2）。后续版本保持同一签名，可直接覆盖安装。
 - 发布证书 SHA-256：`09:89:42:E3:CF:40:8C:A9:92:E3:39:99:72:89:86:F3:02:C8:BF:A0:D8:05:B2:D9:5E:05:DB:B6:FD:BC:BA:7C`（可用 `apksigner verify --print-certs` 核对；签名说明见 [`docs/RELEASE.md`](docs/RELEASE.md)）。
 - 安装后首次开始守听时请求麦克风权限；Android 13+ 会同时请求通知权限（只影响后台守听通知能否显示）。应用内更新首次安装前需要在系统中允许“安装未知应用”。
@@ -281,16 +281,16 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release`。当前包含 15 个单元测试、13 个编码→接收端到端测试（Robot 36 与 PD-120 Auto、Martin M3/M4 Auto、两图连续、手动模式、模式切换、丢信号恢复、遥测，以及截断图+下一张、手动中途切入切帧、自动中途切入等待下一张 VIS、接收端双图保留）与 6 个编码器/互操作测试。
 - Android：GitHub Actions 严格依赖 Rust job，构建三个 ABI 的 `.so`、ABI 分包 APK 与 universal APK，生成每个 APK 的 `.sha256` 与 `SHA256SUMS`，校验签名、上传 artifact，打 `v*` tag 时创建 GitHub Release。
-- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 标准画布（图标工具栏、原地文字、控制框/拖动手柄、底图缩放、箭头、涂鸦、撤销/重做）→ 档案·录音（快速解码 + 2× 回放）→ 编码（编辑图像、编辑记录、预设保存/载入、播放/停止、保存 WAV 到下载目录、分享 WAV）→ 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.6.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；标准画布（v0.6.0 时代）中 `编辑图像` → `文字` → 输入 `73` → `确定`，文字层被选中并显示红色控制框 + 白色角柄；拖角柄把字号从 9% 放大到 17%，拖对象移动，`+` 把底图缩放到 125%，`适应` 复位；画箭头、画笔，`撤销`/`重做` 正常；`存为新档案` 生成“图像编辑”条目，原图保留。编码页 `编辑图像` → 添加 `CQ` → `用于编码`，再次 `编辑图像` 仍显示 `CQ` 图层；`编辑记录` 出现 `编辑 1` 并可 `打开`；`am force-stop` 冷启动后再进编码页，`编辑 1` 仍在并可打开。自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SITVPoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SITV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
+- 运行时：`Emulator smoke` 工作流在 Android 15 模拟器上安装 APK 并完成“演示解码 → 途中保存 → 完成保存 → 档案 → 详情 → 标准画布（图标工具栏、原地文字、控制框/拖动手柄、底图缩放、箭头、涂鸦、撤销/重做）→ 档案·录音（快速解码 + 2× 回放）→ 编码（编辑图像、编辑记录、预设保存/载入、播放/停止、保存 WAV 到下载目录、分享 WAV）→ 设置 → 麦克风守听启停（前台服务 + 通知） → 守听后录音列表 → 模式弹层 → 关于页更新检查”。在 v0.6.0 候选包上已确认：演示解码到约 75% 时 `保存当前` 生成未完成档案，完成后 `保存图像` 生成完整档案（档案共 2 张）；标准画布（v0.6.0 时代）中 `编辑图像` → `文字` → 输入 `73` → `确定`，文字层被选中并显示红色控制框 + 白色角柄；拖角柄把字号从 9% 放大到 17%，拖对象移动，`+` 把底图缩放到 125%，`适应` 复位；画箭头、画笔，`撤销`/`重做` 正常；`存为新档案` 生成“图像编辑”条目，原图保留。编码页 `编辑图像` → 添加 `CQ` → `用于编码`，再次 `编辑图像` 仍显示 `CQ` 图层；`编辑记录` 出现 `编辑 1` 并可 `打开`；`am force-stop` 冷启动后再进编码页，`编辑 1` 仍在并可打开。自动录音生成 WAV；`快速解码` 全速解出 Robot 36（`DONE / 100%`，来源“音频文件”）；`回放 2×` 也解出 Robot 36（来源“录音回放”）；TX 播放进度递增且可停止；WAV 以 `SSTVpoem_Robot-36_<时间>.wav` 出现于系统分享面板；接收前台服务 `isForeground=true` 且通知含“正在守听 SSTV / 停止”动作；关于页在匿名 GitHub API 限流时自动回退到 Release 页面 / Atom 源并显示最新版本与更新说明；全程无崩溃。
 - 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:11 · 1.0 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
-- 录音导出 / 选段解码 / VIS 切帧（v0.7.0 候选包）：`档案 → 录音` 点 `导出` 后列表浮出 `已导出到 Download/SITVPoem/dm_<时间>_48000.wav`，`adb shell ls -l /sdcard/Download/SITVPoem` 列出 3.6 MB 的原始录音 WAV；`选段解码` 打开带双柄的波形（显示 `00:00 / 选区 00:37 / 00:37`），`解码选区` 按钮完整显示在手势条上方；`全选` → `解码选区` 后回到接收页，Robot 36 解出 `DONE / 100%`（来源“音频文件”）；此前 `快速解码`、`回放 2×`、守听录音、标准画布、编码预设/编辑记录/保存 WAV 与关于页更新检查保持通过；无崩溃。Rust 侧 VIS 边界测试（截断 A + B、手动中途切入、自动中途切入、接收端双图保留；v0.8.0 又加入损坏 VIS 的手动软前导切帧）与全部原测试通过。
-- 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SITVPoem/...`，`adb shell ls -l /sdcard/Download/SITVPoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
+- 录音导出 / 选段解码 / VIS 切帧（v0.7.0 候选包）：`档案 → 录音` 点 `导出` 后列表浮出 `已导出到 Download/SSTVpoem/dm_<时间>_48000.wav`，`adb shell ls -l /sdcard/Download/SSTVpoem` 列出 3.6 MB 的原始录音 WAV；`选段解码` 打开带双柄的波形（显示 `00:00 / 选区 00:37 / 00:37`），`解码选区` 按钮完整显示在手势条上方；`全选` → `解码选区` 后回到接收页，Robot 36 解出 `DONE / 100%`（来源“音频文件”）；此前 `快速解码`、`回放 2×`、守听录音、标准画布、编码预设/编辑记录/保存 WAV 与关于页更新检查保持通过；无崩溃。Rust 侧 VIS 边界测试（截断 A + B、手动中途切入、自动中途切入、接收端双图保留；v0.8.0 又加入损坏 VIS 的手动软前导切帧）与全部原测试通过。
+- 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVpoem/...`，`adb shell ls -l /sdcard/Download/SSTVpoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
 - 弱 VIS / 手动解码 / 会话图库 / 分享 / 编辑器（v0.8.0 候选包）：`档案 → 录音` 的 `更换` 打开解码模式弹层并选中 `Robot 36`（顶部显示 `解码模式 · Robot 36`；**v0.9.0 已移除这个档案顶部选择器，改为录音继承接收模式**）；`导出` 后 `分享` 调起系统 Quick Share 面板（此前 FileProvider 未放行 `files/recordings`，分享无反应）；`选段解码` 弹层显示 `解码模式 · Robot 36`，`解码选区` 按钮完整可见；全速/选段/2× 回放均以手动模式解出 Robot 36（`DONE / 100%`，来源“音频文件/录音回放”）；快速解码后的接收页出现 `本次接收 1 张 · 查看`，图库显示 `1 / 1 · Robot 36 · 完整 · 00:36 · 音频文件` 并可 `保存`；编辑器 `文字` 改为原地输入、键盘上方输入 `73`、`完成` 后选中文字并拖动/缩放、画箭头/涂鸦、`撤销`/`重做`、`存为新档案` 全部通过；无崩溃。Rust 端新增 `manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`，损坏 VIS 码位时手动模式仍在前导处切开 A 并解出 B；12 项 e2e + 编码测试全过，`cargo fmt --check` / `clippy -D warnings` 通过。
-- SITV Poem 品牌 / 统一画布 / Martin M3/M4（v0.10.0 候选包）：
-  - 品牌：masthead `SITV POEM`、关于页 `SITV POEM / SLOW IMAGE · 接收与编码`、通知 `正在守听 SITV`、内置测试卡（`SITV POEM / CQ CQ CQ DE SITVPOEM / 慢图像 / SLOW IMAGE`）与演示 WAV 全部换新；测试卡解码、档案详情、录音导出目录 `Download/SITVPoem` 与 `Pictures/SITVPoem` 均正常。
+- SSTVpoem 品牌 / 统一画布 / Martin M3/M4（v0.10.0 候选包）：
+  - 品牌：masthead `SSTVPOEM`、关于页 `SSTVPOEM / SLOW SCAN TELEVISION · 接收与编码`、通知 `正在守听 SSTV`、内置测试卡（`SSTVPOEM / CQ CQ CQ DE SSTVPOEM / 慢扫描电视 / SLOW SCAN TELEVISION`）与演示 WAV 全部换新；测试卡解码、档案详情、录音导出目录 `Download/SSTVpoem` 与 `Pictures/SSTVpoem` 均正常。
   - 编辑器：`文字` 原地输入 `73` → 选中后四角缩放、拖动移动、拖动顶部圆形手柄旋转（截图见 `editor-text-rotated.png`）；`+` 到 125% 后 `适应`；箭头、涂鸦、撤销、重做；`橡皮` 点中箭头后箭头消失、涂鸦保留；`旋转` 弹层选择 `向右旋转 90°` 后标注压平进底图；`裁剪` 选 `1:1` 显示 `保留 100% × 75%`，应用后回到编辑器并可 `存为新档案`；新档案来源为 `图像编辑`，原图保留；无崩溃。
   - 模式：编码/接收模式表含 20 个模式；Rust 端 Martin M3/M4 编码→自动 VIS 接收整图测试通过（`cargo test` 15 单元 + 13 e2e + 6 编码器）；Android 侧模式 id 19/20 与 VIS 36/32 接入。
-  - 回归：演示解码、本次接收图库、录音选段、快速解码、2× 回放、编码预设、编辑记录、WAV 保存/分享、关于页更新检查均通过；通知文本为 `正在守听 SITV`；无崩溃。模拟器截图与 UI 树见 Actions `emulator-screens` artifact。
+  - 回归：演示解码、本次接收图库、录音选段、快速解码、2× 回放、编码预设、编辑记录、WAV 保存/分享、关于页更新检查均通过；通知文本为 `正在守听 SSTV`；无崩溃。模拟器截图与 UI 树见 Actions `emulator-screens` artifact。
 - 录音模式继承 / 编码取景裁剪缩放（v0.9.0 候选包；编码取景已在 v0.10.0 移除并并入统一编辑器）：
   - `档案 → 录音` 顶部不再有全局 `解码模式` 行；每行元信息显示继承模式。初始演示录音显示 `自动 VIS`。`选段解码` 弹层内 `更换` → `Robot 36`，弹层显示 `解码模式 · Robot 36`；选区解码完成后回到列表，该录音元信息变为 `Robot 36`；随后 `快速解码` 以手动模式解出 `DONE / 100%`，`回放 2×` 正常。
   - 编码页 `构图` 出现 `裁剪/缩放`；打开全屏 `调整取景`（`目标画面 Robot 36 · 320 × 240`），`放大` 到 `缩放 125%`、拖动、`应用取景`；返回编码页显示 `已应用裁剪/缩放：框内画面填满 320×240…`，预览实际裁剪并填满；底部 `缩小 / 放大 / 重置` 与顶部关闭/确认均完整可见、可点。`留边` 可清除自定义取景；无崩溃。
@@ -306,15 +306,14 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - 自动模式始终依赖有效 VIS：中途切入时第一张没有 VIS，会被跳过并等待下一张完整图；若发射端完全不发 VIS，自动模式无法解析。手动模式可锁定已知模式，VIS 码位损坏但 VOX/leader/break/leader 起始位前导仍在时可软切帧；如果连前导也没有，只能按行同步连续解码，无法保证中途切入的行位置与帧边界。要让残缺第一张进入“本次接收”，请用手动模式（自动模式拿不到第一张的模式）。
 - 录音继承的是**会话结束时的接收模式**；如果在一个录音会话中途切换模式，整段只会按最后选定的模式快速解码/回放。`选段解码` 可单独改模式并写回录音；旧录音没有模式侧车文件时按自动 VIS 处理。`选择 WAV` 导入跟随当前手动 RX 模式（没有则自动），没有独立的模式选择器。
 - `选段解码` 的选区至少 1 秒；选区从图像中间开始时，自动模式会等选区中的下一个 VIS；固定模式则从行同步/前导锁定，起始行可能不是图像顶行（截取的是图像中段）。长录音波形与裁剪都是流式 IO，但选段临时 WAV 在缓存目录中，只保留最近一次。
-- 支持 20 种模拟 SSTV 模式：Dayton 标准 18 种 + Martin M3/M4 扩展（VIS 36/32，320×128，时序来自 KB4YZ / slowrx 公开表，已加入仓库内 `sstv` 补丁版）。Scottie S3、Robot 12、FAX480、AVT 等罕见格式仍需逐模式时序表与实测验证，不在本版范围内；不能把“手动模式”当作“支持更多模式”。SSDV 数字图像（如 ASRTU-1 的 9k6 BPSK/CCSDS 链路）是另一条数字接收链，尚未实现，详见下一条。
+- 支持 20 种模拟 SSTV 模式：Dayton 标准 18 种 + Martin M3/M4 扩展（VIS 36/32，320×128，时序来自 KB4YZ / slowrx 公开表，已加入仓库内 `sstv` 补丁版）。Scottie S3、Robot 12、FAX480、AVT 等罕见格式仍需逐模式时序表与实测验证，不在本版范围内；不能把“手动模式”当作“支持更多模式”。
 - 编码播放没有前台服务；请保持应用在前台/屏幕常亮完成发射。接收有前台服务，可以息屏守听。
 - 接收完成后的图像与原图存在模拟传输的固有误差；噪声/衰落中的图像可能需要重新接收，不会做“AI 修复”。
 - 档案、录音、编码预设与已下载的更新包保存在应用私有目录；卸载会删除它们（保存到相册/下载目录/分享出去的副本不受影响）。没有云同步或账号。
 - 自动录音是整段会话 WAV（含接收前的头与空白）；守听会话即使没有图像也会保留，长时间守听会占用较多空间。列表可单段删除，设置里可清空；未设置自动保留上限。
 - 画布编辑器仍不含滤镜、贴纸、图片拖入与任意角度整体旋转；裁剪/旋转会压平当前标注，压平后的标注不再是独立对象（撤销可恢复）；文字上限 90 字。画布缩放只作用于视图，不改变最终输出分辨率。
-- SSDV 数字慢图像（例如阿斯图友谊号 ASRTU-1 的 9k6 BPSK + CCSDS 级联编码图像）尚未实现。它不是模拟 SSTV 模式表里的一项，需要独立的 BPSK 解调、Viterbi/RS、CCSDS 解帧与 SSDV 包重组链路。
 - 编辑记录保存底图与标注图层（含文字旋转角），不保存编码预设或音频输出；最多 12 条，新的会自动淘汰最旧记录。裁剪/旋转后的新底图会覆盖记录底图，原底图不再保留（撤销只作用于当前编辑会话）。
-- 编码预设只记录模式、留边/裁切与音频输出，不保存源图像；最多 20 套，同名保存会更新现有预设。`保存 WAV` 固定写入 `Download/SITVPoem/`，暂不提供“另选任意目录”的系统文件选择界面；需要其他位置时用 `分享 WAV` 交给其他应用。
+- 编码预设只记录模式、留边/裁切与音频输出，不保存源图像；最多 20 套，同名保存会更新现有预设。`保存 WAV` 固定写入 `Download/SSTVpoem/`，暂不提供“另选任意目录”的系统文件选择界面；需要其他位置时用 `分享 WAV` 交给其他应用。
 - 应用内更新需要设备能访问 GitHub、允许“安装未知应用”；本应用没有 Play 商店分发渠道。自动检查最近一次发布，不使用后台定时检查。
 - 信号处理是标准的频率解调；极弱的信号、严重频偏或强干扰不在保证范围内。`手动模式` 用于校准头缺失的情况，但需要从正确的时间点开始解码。
 
@@ -329,7 +328,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 
 ## English
 
-**SITV Poem** is an Android receiver **and encoder** for analog slow-scan television (SSTV), with a Rust DSP core and a native Jetpack Compose UI. It follows a white Swiss-International layout with a pixel-type surface: black ink, one signal red, strict grid, no dark dashboards, no gradients, no glass.
+**SSTVpoem** is an Android receiver **and encoder** for analog slow-scan television (SSTV), with a Rust DSP core and a native Jetpack Compose UI. It follows a white Swiss-International layout with a pixel-type surface: black ink, one signal red, strict grid, no dark dashboards, no gradients, no glass.
 
 - **RX:** mic/line input → live VIS detection and row-by-row image, ink waterfall, waveform, level/SNR/progress, 18 modes, foreground listening with a stop notification, demo signal, manual save (auto-save optional), automatic WAV recording of sessions with an image, replay/re-decode from Archive.
 - **TX:** Photo Picker or bundled test card → mode-sized image with fit/crop → standard SSTV audio over AudioTrack, WAV export; stops RX before transmitting. The app never emits RF; connect audio to a radio's MIC input.
@@ -339,4 +338,4 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - **Build:** `cargo ndk` for arm64-v8a / armeabi-v7a / x86_64 + Gradle 8.11.1; CI publishes per-ABI APKs, a universal APK and per-file SHA-256 files, signs (v2), uploads, and creates a GitHub Release on `v*` tags. See `.github/workflows/android.yml`.
 - **License:** GPL-3.0-or-later; third-party notices in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-> A picture arrives one line at a time. SITV Poem tries to make that wait worth it.
+> A picture arrives one line at a time. SSTVpoem tries to make that wait worth it.

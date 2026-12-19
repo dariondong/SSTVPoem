@@ -35,6 +35,51 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- MP3 "open with" target: file managers and other apps can send an
+                 MP3 here; MainActivity imports it and decodes SSTV fast. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/mpeg" />
+                <data android:mimeType="audio/mp3" />
+                <data android:mimeType="audio/x-mpeg" />
+                <data android:mimeType="audio/x-mp3" />
+                <data android:mimeType="audio/mpeg3" />
+                <data android:mimeType="audio/x-mpeg3" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.mp3" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/mpeg" />
+                <data android:mimeType="audio/mp3" />
+                <data android:mimeType="audio/x-mpeg" />
+                <data android:mimeType="audio/x-mp3" />
+                <data android:mimeType="audio/mpeg3" />
+                <data android:mimeType="audio/x-mpeg3" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/mpeg" />
+                <data android:mimeType="audio/mp3" />
+                <data android:mimeType="audio/x-mpeg" />
+                <data android:mimeType="audio/x-mp3" />
+                <data android:mimeType="audio/mpeg3" />
+                <data android:mimeType="audio/x-mpeg3" />
+            </intent-filter>
         </activity>
 
         <!-- Foreground microphone service that owns the listening notification. -->

@@ -1,6 +1,6 @@
-# Vendored sstv (SITV Poem patch)
+# Vendored sstv (SSTVpoem patch)
 
-Source: crates.io `sstv` 0.1.2 (MIT, see `LICENSE`), vendored so SITV Poem can
+Source: crates.io `sstv` 0.1.2 (MIT, see `LICENSE`), vendored so SSTVpoem can
 make one small decoder change without waiting for an upstream release.
 
 Changes in `src/decoder/`:
@@ -24,12 +24,12 @@ was acquired without its VIS header: the next image is now cut at its own VIS
 instead of being stitched into the previous image. In manual mode, a damaged or
 unreadable VIS code no longer prevents that cut as long as the preamble/start
 bit survives; automatic mode still requires a valid VIS (it has to identify the
-mode). All other decoding behaviour is unchanged. Covered by SITV Poem's
+mode). All other decoding behaviour is unchanged. Covered by SSTVpoem's
 receiver tests (`rust/tests/e2e.rs`, 13 cases, including
 `manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable` and
 `martin_m3_and_m4_auto_round_trip`).
 
-The patch is MIT-licensed like the upstream crate. SITV Poem as a whole is
+The patch is MIT-licensed like the upstream crate. SSTVpoem as a whole is
 GPL-3.0-or-later; see the repository LICENSE and licenses.
 
 Mode additions:

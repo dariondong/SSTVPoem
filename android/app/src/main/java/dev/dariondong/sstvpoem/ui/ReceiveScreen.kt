@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.sstvpoem.core.ArchiveStore
 import dev.dariondong.sstvpoem.core.AudioImport
 import dev.dariondong.sstvpoem.core.ModeCatalog
+import dev.dariondong.sstvpoem.core.PendingAudioOpen
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.ReceiverState
 import dev.dariondong.sstvpoem.core.RxPhase
@@ -112,17 +113,23 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    fun importAudio(uri: Uri) {
+    fun importAudio(uri: Uri, external: Boolean = false) {
         importError = null
         coroutineScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { AudioImport.importWav(context, uri) }
+                runCatching { AudioImport.importAudio(context, uri) }
             }
             result.onSuccess { file ->
                 // Keep a manually selected RX mode: weak-VIS audio must not fall
                 // back to Auto just because it is imported rather than live.
                 val mode = if (!state.auto && state.modeId in 1..20) state.modeId else 0
-                ReceiverController.startFastDecode(context, file, mode)
+                // Files opened from another app are always archived once decoded.
+                ReceiverController.startFastDecode(
+                    context,
+                    file,
+                    mode,
+                    autoSaveOverride = if (external) true else null,
+                )
                 hapticTap()
             }.onFailure { t ->
                 importError = t.message ?: "无法读取音频文件。"
@@ -134,6 +141,16 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) importAudio(uri)
+    }
+
+    // MP3/WAV opened via Android's intent system (VIEW / SEND) from another app.
+    // The URI is consumed immediately; decode + forced archive runs below.
+    val pendingAudioUri by PendingAudioOpen.uri.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingAudioUri) {
+        val uri = pendingAudioUri ?: return@LaunchedEffect
+        PendingAudioOpen.consume(uri)
+        scrollState.animateScrollTo(0)
+        importAudio(uri, external = true)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -309,7 +326,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     val imageReady = frame != null &&
         (state.phase == RxPhase.IMAGE || state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
     val frameSeq = frame?.seq ?: -1L
-    val autoSaved = settings.autoSave &&
+    val autoSaved = (settings.autoSave || state.autoSaveForced) &&
         (state.phase == RxPhase.COMPLETE || state.phase == RxPhase.INCOMPLETE)
     val savedManually = frameSeq >= 0L && manualSavedFrameSeq == frameSeq
     val saved = autoSaved || savedManually

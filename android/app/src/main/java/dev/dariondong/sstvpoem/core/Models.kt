@@ -50,7 +50,8 @@ data class ReceiverState(
     val listening: Boolean = false,
     val demo: Boolean = false,
     val replay: Boolean = false,
-    val fast: Boolean = false,     // full-speed decode of a WAV (recordings or imported files)
+    val fast: Boolean = false,     // full-speed decode of a WAV/MP3 (recordings or imported files)
+    val autoSaveForced: Boolean = false, // external MP3 open: always archive the decoded image
     val phase: RxPhase = RxPhase.IDLE,
     val auto: Boolean = true,
     val modeId: Int = 0,

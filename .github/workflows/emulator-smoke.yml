@@ -1,6 +1,6 @@
 name: Emulator smoke
 
-# QA-only workflow: installs the latest successfully built SITV Poem APK on an Android 15
+# QA-only workflow: installs the latest successfully built SSTVpoem APK on an Android 15
 # emulator, launches it and captures real screenshots. Triggered manually; does
 # not build or sign anything.
 on:

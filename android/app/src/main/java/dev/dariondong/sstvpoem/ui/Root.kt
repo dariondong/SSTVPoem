@@ -45,6 +45,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import dev.dariondong.sstvpoem.core.ArchiveStore
+import dev.dariondong.sstvpoem.core.PendingAudioOpen
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.SettingsStore
 import dev.dariondong.sstvpoem.core.TransmitController
@@ -67,6 +68,17 @@ fun SstvPoemRoot() {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     val detail = detailId?.let { id -> items.firstOrNull { it.id == id } }
+    val pendingAudio by PendingAudioOpen.uri.collectAsStateWithLifecycle()
+
+    // An MP3 opened from another app always lands on Receive; ReceiveScreen
+    // consumes the URI and starts the import + decode + auto-save pipeline.
+    LaunchedEffect(pendingAudio) {
+        if (pendingAudio != null) {
+            tab = 0
+            detailId = null
+            aboutOpen = false
+        }
+    }
 
     // Keep the display awake while actually listening or playing encoded audio.
     DisposableEffect(settings.keepScreenOn, rx.listening, tx.playing) {
@@ -163,7 +175,7 @@ private fun Masthead(onWordmarkClick: () -> Unit) {
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("SITV POEM", style = PoemType.wordmark, maxLines = 1)
+            Text("SSTVPOEM", style = PoemType.wordmark, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(8.dp).background(Signal))
         }

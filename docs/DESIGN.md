@@ -1,16 +1,16 @@
-# SITV Poem — Design Direction
+# SSTVpoem — Design Direction
 
 ## One sentence
 
 A **Swiss International Style** receiver/encoder with a **pixel language**: white paper, black ink, one signal red, strict grid; pixel display type and block-built controls sitting on top of a clean grotesque body. Nothing here should look like a generic AI app, and nothing should look like an arcade cabinet either.
 
-The name is **SITV Poem** — the "poem" is in the pacing and the editorial voice, not in decoration. The brand line is **SLOW IMAGE.**
+The name is **SSTVpoem** — the "poem" is in the pacing and the editorial voice, not in decoration. The brand line is **SLOW SCAN TELEVISION.**
 
 ## Pixel language (user-chosen direction, 2026-12-15)
 
 The structure stays Swiss; the surface is digital. "Pixel" means the typographic and instrument layer, not a dark retro skin and not 8-bit game chrome.
 
-- **Display type is pixel.** `Silkscreen` for Latin micro-labels, numerals and the `SITV POEM` wordmark; `Fusion Pixel 12px Proportional SC` for Chinese titles, Chinese micro-labels and the footer epigraph. Page titles are large pixel Chinese (about 40sp) — a printed-poster scale, not a game HUD. Sizes that are integer multiples of 12sp look sharpest (12 / 24 / 36 / 48), but 14–18sp for labels is acceptable.
+- **Display type is pixel.** `Silkscreen` for Latin micro-labels, numerals and the `SSTVPOEM` wordmark; `Fusion Pixel 12px Proportional SC` for Chinese titles, Chinese micro-labels and the footer epigraph. Page titles are large pixel Chinese (about 40sp) — a printed-poster scale, not a game HUD. Sizes that are integer multiples of 12sp look sharpest (12 / 24 / 36 / 48), but 14–18sp for labels is acceptable.
 - **Body type stays human.** Subtitles, long copy, buttons, settings labels/descriptions, editable fields and dynamic user content use Instrument Sans + system CJK. This is what keeps the app readable and professional.
 - **Instruments are block-built.** Scope waveform is quantized into a stepped pixel trace on a dot grid. Waterfall is rendered at low resolution with nearest-neighbour pixels in an ink/paper palette. Progress is a row of small blocks (e.g. 24 blocks, 4dp tall, 2dp gaps), never a smooth gradient bar. Live indicator is a red square, not a glowing dot.
 - **Edges and marks are pixel-stepped.** Plate corner marks are stepped L-shapes built from squares. Section ticks, switch knobs and selected markers are blocks. Keep the main keylines 1dp so the page still reads as Swiss print. No 3D bevels, no drop shadows, no CRT scanline overlays over text.
@@ -53,7 +53,7 @@ Fonts and licences: Instrument Sans (OFL), Silkscreen (OFL), Fusion Pixel 12px P
 ## Type scale (two layers)
 
 Pixel display layer:
-- Masthead wordmark: Silkscreen Bold, 18sp, 0 tracking — `SITV POEM`, followed by an 8dp red square.
+- Masthead wordmark: Silkscreen Bold, 18sp, 0 tracking — `SSTVPOEM`, followed by an 8dp red square.
 - Page title: Fusion Pixel, 40sp, line-height 1.0, no extra bold — e.g. `接收`. (Pixel fonts have one weight; do not fake-bold.)
 - Section / plate labels: Silkscreen 10sp uppercase; Chinese companion in Fusion Pixel 12sp.
 - Telemetry numerals: Silkscreen Regular/Medium 22–24sp, tabular; units 10sp.
@@ -76,7 +76,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 
 ### Common
 - Edge-to-edge, white background, dark status-bar icons. System navigation bar white.
-- Top masthead row: `SITV POEM` (left) and a small right-side locale/status marker (e.g. a red square + `RX · TX` or date). 52–56dp tall. No Material TopAppBar.
+- Top masthead row: `SSTVPOEM` (left) and a small right-side locale/status marker (e.g. a red square + `RX · TX` or date). 52–56dp tall. No Material TopAppBar.
 - Content margin 20dp (24dp on wide screens).
 - Bottom tab bar: 4 equal cells — `01 接收`, `02 编码`, `03 档案`, `04 设置`. 1dp top rule; active cell has a 2dp red rule at the top and ink text, inactive is muted. No icons, no pills.
 - Every page opens with a title block: `01 / RECEIVER` micro-label, then a large Chinese title, and often a short functional sentence. Keep one clear primary action.
@@ -126,7 +126,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
   - 自动保存收到的图像 (switch; off by default, manual save bar is the default)
   - 接收时自动录音 (switch; on by default; mic listening WAVs are always kept, demo WAVs only when an image was decoded)
   - 清空档案 / 清空录音 (red text actions; custom confirm, empty state disabled/faint)
-  - 关于 SITV Poem (opens the full-screen About page; shows version)
+  - 关于 SSTVpoem (opens the full-screen About page; shows version)
 - All general/privacy/licence/source text moved out of Settings into About.
 - Custom switch: rectangular, 40×22dp, 1.5dp ink outline; on = ink fill with a white 16dp square; off = white with ink square. No Material Switch thumb.
 
@@ -142,8 +142,8 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - BackHandler cancels the inline text composition first, otherwise cancels the editor; Archive mode applies full-screen insets, Encode mode overlays below the masthead. The editor root applies `imePadding()` so the composer stays above the keyboard. No Material sliders, no rounded cards.
 
 ### 05 关于 / About
-- Full-screen page reached from `04 设置 → 关于 SITV Poem`; top bar `← 设置` + `关于 ABOUT`; back returns to the same tab.
-- Identity block: keylined app icon, `关于 / ABOUT`, `SITV POEM`, one-line description, version + Android; one concise epigraph.
+- Full-screen page reached from `04 设置 → 关于 SSTVpoem`; top bar `← 设置` + `关于 ABOUT`; back returns to the same tab.
+- Identity block: keylined app icon, `关于 / ABOUT`, `SSTVPOEM`, one-line description, version + Android; one concise epigraph.
 - `01 更新 / UPDATE`: flat wash panel with `当前 / CURRENT` and `最新 / LATEST` values, status line, optional release date/APK size; progress block only while downloading/verifying; black primary action (检查更新 / 下载并安装 / 安装更新 / 重试) with pixel caption; subordinate links (取消下载 / 查看更新内容 / 在 GitHub 查看) and a factual update privacy line. Errors use NoticeStrip; download only on explicit tap, install only after SHA-256 passes.
 - `02 信息 / INFO`: version, build type, Android/API, device, ABI, package; diagnostics copy row.
 - `03 隐私`, `04 许可与致谢`, `05 链接` (source, releases, issues, third-party notices). Release notes open in the standard bottom sheet, plain-text cleaned, with the GitHub original as the escape hatch.
@@ -176,5 +176,5 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 
 ## App icon / test card
 - Launcher icon: white field, black pixel wordmark mark (`S` or `SP` in a compact pixel grid) with one red block; no gradients, no dark background. Must read at 48dp.
-- Bundled test card (`assets/test_card.png`): a Swiss pixel poster at 320×240 — white, heavy black bar, pixel masthead `SITV POEM`, red square, block grid, `CQ CQ DE SITVPOEM`, the words `RECEIVE / ENCODE`, and a row of grayscale/colour bars for SSTV calibration. Drawn with the same pixel fonts on an integer pixel grid.
+- Bundled test card (`assets/test_card.png`): a Swiss pixel poster at 320×240 — white, heavy black bar, pixel masthead `SSTVPOEM`, red square, block grid, `CQ CQ DE SSTVPOEM`, the words `RECEIVE / ENCODE`, and a row of grayscale/colour bars for SSTV calibration. Drawn with the same pixel fonts on an integer pixel grid.
 

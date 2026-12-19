@@ -248,7 +248,7 @@ fun SettingsScreen(onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
 
                 SettingsSection("05", "关于", "ABOUT")
                 LinkRow(
-                    label = "关于 SITV Poem",
+                    label = "关于 SSTVpoem",
                     value = "版本 v${BuildConfig.VERSION_NAME}",
                     description = "检查更新、开源许可、致谢与隐私。",
                     actionLabel = "打开",

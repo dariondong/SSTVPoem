@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the bundled 320x240 Swiss/pixel SITV Poem test card.
+"""Build the bundled 320x240 Swiss/pixel SSTVpoem test card.
 
 Run from the repo root:
     python3 tools/make_test_card.py assets/test_card.png
@@ -34,12 +34,12 @@ def main(out_path):
 
     # Black masthead bar with wordmark and issue/red registration mark.
     d.rectangle((0, 0, W, 28), fill=INK)
-    text(d, (10, 7), "SITV POEM", silkscreen_bold(14), PAPER)
+    text(d, (10, 7), "SSTVPOEM", silkscreen_bold(14), PAPER)
     text(d, (W - 28, 9), "001", silkscreen(8), PAPER, anchor="ra")
     d.rectangle((W - 20, 9, W - 10, 19), fill=SIGNAL)
 
     # Meta line.
-    text(d, (10, 37), "CQ CQ CQ DE SITVPOEM", silkscreen(9), INK)
+    text(d, (10, 37), "CQ CQ CQ DE SSTVPOEM", silkscreen(9), INK)
     text(d, (W - 10, 37), "ROBOT 36", silkscreen(9), INK, anchor="ra")
     d.line((10, 51, W - 10, 51), fill=RULE, width=1)
 
@@ -75,14 +75,14 @@ def main(out_path):
         d.line((10 + i * cw, y0 + h + 2, 10 + i * cw, y0 + h + 2 + h), fill=PAPER, width=1)
 
     # Lower editorial block.
-    text(d, (10, 185), "慢图像", fusion(16), INK)
-    text(d, (10, 206), "SLOW IMAGE", silkscreen(8), INK)
+    text(d, (10, 185), "慢扫描电视", fusion(16), INK)
+    text(d, (10, 206), "SLOW SCAN TELEVISION", silkscreen(8), INK)
     text(d, (W - 10, 185), "RECEIVE / ENCODE", silkscreen(8), INK, anchor="ra")
-    text(d, (W - 10, 199), "CQ DE SITVPOEM", silkscreen(8), INK, anchor="ra")
+    text(d, (W - 10, 199), "CQ DE SSTVPOEM", silkscreen(8), INK, anchor="ra")
 
     # Inverse footer bar.
     d.rectangle((0, H - 18, W, H), fill=INK)
-    text(d, (10, H - 14), "SITVPOEM / TEST CARD 2026", silkscreen(8), PAPER)
+    text(d, (10, H - 14), "SSTVPOEM / TEST CARD 2026", silkscreen(8), PAPER)
     text(d, (W - 10, H - 14), "320 x 240", silkscreen(8), PAPER, anchor="ra")
 
     out = Path(out_path)

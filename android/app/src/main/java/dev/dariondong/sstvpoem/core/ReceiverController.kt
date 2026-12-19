@@ -41,7 +41,7 @@ import java.io.InputStream
  */
 object ReceiverController {
 
-    private const val TAG = "SITVPoem"
+    private const val TAG = "SSTVpoem"
     private const val SAMPLE_RATE_PRIMARY = 48000
     private const val SAMPLE_RATE_FALLBACK = 44100
     private const val POLL_INTERVAL_MS = 50L
@@ -229,8 +229,20 @@ object ReceiverController {
      * never recorded again. [modeId] is 0 for Auto/VIS or a fixed 1..20 mode,
      * which also lets a WAV without a usable VIS header decode by line sync.
      */
-    fun startFastDecode(context: Context, audioFile: File, modeId: Int = 0) {
-        startPlayback(context, audioFile, replay = false, fast = true, modeId = modeId)
+    fun startFastDecode(
+        context: Context,
+        audioFile: File,
+        modeId: Int = 0,
+        autoSaveOverride: Boolean? = null,
+    ) {
+        startPlayback(
+            context,
+            audioFile,
+            replay = false,
+            fast = true,
+            modeId = modeId,
+            autoSaveOverride = autoSaveOverride,
+        )
     }
 
     private fun startPlayback(
@@ -239,6 +251,7 @@ object ReceiverController {
         replay: Boolean,
         fast: Boolean,
         modeId: Int = 0,
+        autoSaveOverride: Boolean? = null,
     ) {
         val app = context.applicationContext
         appContext = app
@@ -257,6 +270,7 @@ object ReceiverController {
         val session = RxSession(demo = true, initialModeId = fixedMode, appContext = app)
         session.replay = replay
         session.fast = fast
+        session.forceAutoSave = autoSaveOverride
         session.playbackFile = audioFile
         synchronized(lifecycleLock) {
             current = session
@@ -267,6 +281,7 @@ object ReceiverController {
                 demo = true,
                 replay = replay,
                 fast = fast,
+                autoSaveForced = autoSaveOverride == true,
                 phase = RxPhase.IDLE,
                 auto = fixedMode == 0,
                 modeId = fixedMode,
@@ -1122,7 +1137,7 @@ object ReceiverController {
                     session.demo -> "DEMO"
                     else -> "RX"
                 }
-                val autoSaved = SettingsStore.settings.value.autoSave
+                val autoSaved = session.forceAutoSave ?: SettingsStore.settings.value.autoSave
                 if (autoSaved) {
                     ArchiveStore.saveImage(
                         context = session.appContext,
@@ -1245,6 +1260,7 @@ object ReceiverController {
         var modeId: Int = initialModeId
         @Volatile var replay: Boolean = false
         @Volatile var fast: Boolean = false
+        @Volatile var forceAutoSave: Boolean? = null
         @Volatile var playbackFile: File? = null
         @Volatile var sawImage: Boolean = false
         @Volatile var recorder: SessionRecorder? = null
