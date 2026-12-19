@@ -724,7 +724,7 @@ sleep 3
 MEDIA_URI=""
 for _ in $(seq 1 20); do
   MEDIA_ID="$(adb shell content query --user 0 --uri content://media/external/audio/media \
-    --projection _id,_display_name --where "_display_name='sstvpoem_qa_demo.mp3'" 2>&1 \
+    --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" 2>&1 \
     | tee -a screens/mp3-query.txt \
     | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n1 | tr -d '\r')"
   if [ -n "${MEDIA_ID:-}" ]; then
@@ -734,9 +734,15 @@ for _ in $(seq 1 20); do
   sleep 2
 done
 echo "${MEDIA_URI}" > screens/mp3-open-uri.txt
-adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
-  -c android.intent.category.DEFAULT -t audio/mpeg \
-  > screens/mp3-view-resolvers.txt 2>&1 || true
+if [ -n "${MEDIA_URI}" ]; then
+  adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
+    -c android.intent.category.DEFAULT -d "${MEDIA_URI}" -t audio/mpeg \
+    > screens/mp3-view-resolvers.txt 2>&1 || true
+else
+  adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
+    -c android.intent.category.DEFAULT -t audio/mpeg \
+    > screens/mp3-view-resolvers.txt 2>&1 || true
+fi
 adb shell cmd package query-activities --user 0 -a android.intent.action.SEND \
   -t audio/mpeg > screens/mp3-send-resolvers.txt 2>&1 || true
 adb shell am force-stop dev.dariondong.sstvpoem
@@ -757,7 +763,7 @@ shot 23-mp3-archived.png
 capture_ui screens/ui-mp3-archived.xml
 adb shell dumpsys activity activities > screens/mp3-dumpsys-activity.txt 2>&1 || true
 adb shell content query --user 0 --uri content://media/external/audio/media \
-  --projection _id,_display_name,_data --where "_display_name='sstvpoem_qa_demo.mp3'" \
+  --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" \
   > screens/mp3-final-query.txt 2>&1 || true
 
 # App logcat (only the app process, if it is still alive).
