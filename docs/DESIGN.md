@@ -101,6 +101,7 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 - Actions under plate: `选择图像` (system photo picker), `用测试卡` (bundled) and `编辑图像` (opens the standard canvas editor on the current source image). Below is `编辑记录` plus a count/hint; it opens the saved-edit sheet. 
 - Image fitting row: `留边` / `裁切` plain text options (no pill); `留边` keeps the full image with black bars, `裁切` center-fills the target ratio. Custom composition belongs to the editor: use `编辑图像` → `裁剪`/`旋转` and apply; there is no second framing dialog in the encoder.
 - Mode row opens TX mode sheet (no Auto, no SSDV). Caption shows `320 × 240`, duration and VIS.
+- Under the WAV actions, a quiet `SSDV 包 / JPEG` action (`通用 SSDV · 256 B 包`) opens the `SSDV 编码` bottom sheet: explanatory line, `呼号 / CALLSIGN` (up to 6 alphanumerics; default `SITVPO`), `图像编号 / IMAGE ID` (0–255), `图像尺寸 SIZE` 320×240 / 640×480, `质量 QUALITY` −/+ (0–7), `保存 .ssdv` primary and `分享 .ssdv` secondary. Saving writes `.ssdv` plus the embedded JPEG into `Download/SITVPoem` and sets a notice; the sheet is not a transmitter and has no digital audio output yet.
 - Output: a row showing current audio output device (`音频输出 · 系统默认` / device name) that opens a bottom sheet to pick output.
 - Primary button: `播放编码音频` / while playing `停止播放`. Show red progress bar and `mm:ss / mm:ss`.
 - Secondary: `导出 WAV` (system share sheet), plus a small honest note: `应用不发射射频；请将音频输出送入电台 MIC，由电台完成发射。`
