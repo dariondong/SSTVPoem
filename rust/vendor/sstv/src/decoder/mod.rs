@@ -9,7 +9,7 @@ use crate::modes::layout::{Layout, Step};
 use crate::modes::{BLACK_FREQUENCY, Mode, SYNC_FREQUENCY, WHITE_FREQUENCY};
 use crate::{Demodulator, RgbPixel};
 
-use acquire::{detect_mode, find_vis_within, is_sync, lock_onto_first_line};
+use acquire::{detect_mode, find_preamble_within, find_vis_within, is_sync, lock_onto_first_line};
 use assemble::{Assembler, SequenceData};
 use stream::FrequencyStream;
 
@@ -489,7 +489,9 @@ impl<I: Iterator<Item = i16>> Events<I> {
             let tolerance = 0.020 * rate;
             let max_header_start = row_end.min(expected_end - tolerance);
             if max_header_start >= 0.0
-                && find_vis_within(&mut self.stream, max_header_start)
+                && (find_vis_within(&mut self.stream, max_header_start)
+                    || (self.requested_mode != Mode::Auto
+                        && find_preamble_within(&mut self.stream, max_header_start)))
             {
                 self.queue.push_back(Event::ImageEnd { complete: false });
                 self.state = State::Searching;

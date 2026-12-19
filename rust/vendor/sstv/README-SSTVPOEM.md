@@ -8,7 +8,11 @@ Changes in `src/decoder/`:
 - `stream.rs`: `reorigin()` keeps the already-demodulated lookahead, so the
   decoder can inspect the next VIS header without losing it.
 - `acquire.rs`: `find_vis_within()` performs a bounded lookahead for a complete
-  VIS preamble/VIS header at a scanline boundary.
+  VIS preamble/VIS header at a scanline boundary. A second helper,
+  `find_preamble_within()`, is used only in manual (known-mode) receive: it
+  accepts the leader/break/leader preamble and 30 ms start bit even when the
+  VIS code/parity bits are unreadable. The following search then locks the new
+  image by its line-sync spacing.
 - `mod.rs`: before decoding a row, check whether a valid VIS header begins
   before this image would end. If it does, emit `ImageEnd { complete: false }`
   and return to searching rather than consuming the next image's header as
@@ -17,9 +21,12 @@ Changes in `src/decoder/`:
 
 This fixes back-to-back/mid-stream SSTV where a previous image is truncated or
 was acquired without its VIS header: the next image is now cut at its own VIS
-instead of being stitched into the previous image. All other decoding behaviour
-is unchanged. Covered by SSTVPoem's receiver tests
-(`rust/tests/e2e.rs`, including `manual_midstream_acquisition_is_cut_at_the_next_vis`).
+instead of being stitched into the previous image. In manual mode, a damaged or
+unreadable VIS code no longer prevents that cut as long as the preamble/start
+bit survives; automatic mode still requires a valid VIS (it has to identify the
+mode). All other decoding behaviour is unchanged. Covered by SSTVPoem's
+receiver tests (`rust/tests/e2e.rs`, 12 cases, including
+`manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`).
 
 The patch is MIT-licensed like the upstream crate. SSTVPoem as a whole is
 GPL-3.0-or-later; see the repository LICENSE and licenses.

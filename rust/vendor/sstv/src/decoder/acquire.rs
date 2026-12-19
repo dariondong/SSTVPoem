@@ -228,6 +228,121 @@ fn read_vis_bits<I: Iterator<Item = i16>>(
     Some((mode, sequence_start))
 }
 
+/// The pre-VIS preamble's distinguishing shape: a leader run, a break, a
+/// second leader, then the VIS start bit. This deliberately ignores the VIS
+/// code/parity bits: in a weak satellite signal the preamble and line syncs
+/// can survive while the 8 code bits are unreadable. Used only in manual
+/// (known-mode) receive, where the mode does not have to be decoded from VIS.
+fn looks_like_vis_preamble<I: Iterator<Item = i16>>(
+    stream: &mut FrequencyStream<I>,
+    break_end: usize,
+) -> bool {
+    let sample_rate = f64::from(stream.sample_rate());
+    let samples = move |milliseconds: f64| milliseconds / 1000.0 * sample_rate;
+
+    // The second leader fills the 300ms between the break and the start bit.
+    for probe in [100.0, 200.0] {
+        let Some(frequency) = stream.peek(break_end + samples(probe) as usize) else {
+            return false;
+        };
+        if !is_leader(frequency) {
+            return false;
+        }
+    }
+
+    // The start bit is a 30ms sync pulse. Require two of three centre samples
+    // to be near the sync frequency so a flat image row (or a noisy sample)
+    // cannot satisfy the preamble test on its own.
+    let start_bit = break_end + samples(300.0) as usize;
+    looks_like_vis_start(stream, start_bit)
+}
+
+/// Soft test for the ten-bit VIS block's 30ms start bit. It does not look at
+/// the code/parity bits, so a weak signal that drops the mode code still gives
+/// a usable frame boundary in manual (known-mode) receive.
+fn looks_like_vis_start<I: Iterator<Item = i16>>(
+    stream: &mut FrequencyStream<I>,
+    start_bit: usize,
+) -> bool {
+    let sample_rate = f64::from(stream.sample_rate());
+    let samples = move |milliseconds: f64| milliseconds / 1000.0 * sample_rate;
+    let mut sync_hits = 0usize;
+    for offset in [8.0, 15.0, 22.0] {
+        let Some(frequency) = stream.peek(start_bit + samples(offset) as usize) else {
+            return false;
+        };
+        if is_sync(frequency) {
+            sync_hits += 1;
+        }
+    }
+    sync_hits >= 2
+}
+
+/// Look ahead for a VIS preamble whose full code may be unreadable. Unlike
+/// [`find_vis_within`], this only checks the VOX/leader/break/leader preamble and
+/// the start bit. The caller uses it exclusively in manual mode, where the mode
+/// is known and only a frame boundary is needed. A subsequent search locks onto
+/// the next image by its line-sync spacing, ignoring the damaged VIS code.
+pub(super) fn find_preamble_within<I: Iterator<Item = i16>>(
+    stream: &mut FrequencyStream<I>,
+    max_header_start: f64,
+) -> bool {
+    let sample_rate = f64::from(stream.sample_rate());
+    let samples = move |milliseconds: f64| milliseconds / 1000.0 * sample_rate;
+    let min_leader = samples(150.0) as usize;
+    let min_break = samples(4.0) as usize;
+    let max_break = samples(25.0) as usize;
+    let max_gap = samples(3.0) as usize;
+    let limit = (max_header_start + samples(500.0)) as usize;
+
+    let mut leader: Option<(usize, usize, usize)> = None;
+    let mut leader_start: Option<usize> = None;
+    let mut break_start: Option<usize> = None;
+    let mut index = 0usize;
+    while index < limit {
+        let Some(frequency) = stream.peek(index) else {
+            return false;
+        };
+        if is_leader(frequency) {
+            leader_start.get_or_insert(index);
+        } else if let Some(start) = leader_start.take() {
+            let length = index - start;
+            leader = Some((start, index, length));
+            // A full preamble normally reaches here as a break after the first
+            // leader, but some receivers miss that break while the second
+            // leader still runs straight into the VIS start bit. Accept that
+            // shape too (same fallback detect_mode uses for trimmed fronts).
+            if length >= min_leader
+                && looks_like_vis_start(stream, index)
+                && start as f64 <= max_header_start
+            {
+                return true;
+            }
+        }
+
+        if is_sync(frequency) {
+            break_start.get_or_insert(index);
+        } else if let Some(start) = break_start.take() {
+            let run = index - start;
+            let after_leader = matches!(
+                leader,
+                Some((_, end, length))
+                    if start.saturating_sub(end) <= max_gap && length >= min_leader
+            );
+            if after_leader
+                && (min_break..=max_break).contains(&run)
+                && looks_like_vis_preamble(stream, index)
+                && let Some((leader_start_pos, _, _)) = leader
+                && leader_start_pos as f64 <= max_header_start
+            {
+                return true;
+            }
+        }
+        index += 1;
+    }
+    false
+}
+
 /// Look ahead at most `max_header_start` samples (plus the VIS header itself)
 /// for a complete, checksum-valid VIS header whose preamble starts at or before
 /// that position. Unlike [`detect_mode`], this never consumes the stream, and

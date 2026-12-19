@@ -588,6 +588,24 @@ fn decoder_events(samples: &[i16], mode: SstvMode) -> Vec<Event> {
         .collect()
 }
 
+/// Replace the eight VIS code/parity bit tones with silence while leaving the
+/// VOX, leader, break, start and stop tones intact. Auto/VIS detection must now
+/// fail, but a known-mode receiver can still use the preamble as a frame
+/// boundary and lock the image itself by line sync.
+fn corrupt_vis_code_bits(samples: &mut [i16], mode: SstvMode) {
+    let mut offset = 0usize;
+    for (index, tone) in mode.header_tones().enumerate() {
+        let length = (tone.duration.ns() * u64::from(RATE) / 1_000_000_000) as usize;
+        if (12..=19).contains(&index) {
+            let end = (offset + length).min(samples.len());
+            if offset < end {
+                samples[offset..end].fill(0);
+            }
+        }
+        offset += length;
+    }
+}
+
 fn image_start_count(events: &[Event]) -> usize {
     events
         .iter()
@@ -655,6 +673,36 @@ fn manual_midstream_acquisition_is_cut_at_the_next_vis() {
         image_end_flags(&events),
         vec![false, true],
         "the midstream image must be cut before B's VIS, not absorb B's rows"
+    );
+}
+
+#[test]
+fn manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable() {
+    let (width, height) = (320, 240);
+    let pixels = test_image(width, height);
+    let (a, _) = encode_image(6, width, height, &pixels);
+    let (b, _) = encode_image(6, width, height, &pixels);
+    let header = header_samples(SstvMode::Robot36);
+    // Truncate A, then send B with an intact VOX/leader/break/leader/start
+    // preamble but unreadable VIS code/parity bits. A full-VIS detector must
+    // not be required for a known-mode receiver to separate the two frames.
+    let cut = header + (a.len() - header) / 3;
+    let mut stream = a[..cut].to_vec();
+    let mut b_corrupt = b;
+    corrupt_vis_code_bits(&mut b_corrupt, SstvMode::Robot36);
+    stream.extend_from_slice(&b_corrupt);
+    stream.extend(std::iter::repeat_n(0i16, RATE as usize));
+
+    let events = decoder_events(&stream, SstvMode::Robot36);
+    assert_eq!(
+        image_start_count(&events),
+        2,
+        "expected truncated A and line-sync-acquired B"
+    );
+    assert_eq!(
+        image_end_flags(&events),
+        vec![false, true],
+        "the soft preamble must cut A and let B decode despite its unreadable VIS"
     );
 }
 

@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -215,8 +217,9 @@ fun ImageEditorScreen(
     val panState = remember { mutableStateOf(Offset.Zero) }
     val canvasSizeState = remember { mutableStateOf(IntSize.Zero) }
     val textFocus = remember { FocusRequester() }
-    var showTextSheet by remember { mutableStateOf(false) }
+    var composingText by remember { mutableStateOf(false) }
     var editingTextId by remember { mutableStateOf<Long?>(null) }
+    var textEditBaseLayers by remember { mutableStateOf<List<EditLayer>?>(null) }
     var textDraft by remember { mutableStateOf("") }
     var applying by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -262,7 +265,10 @@ fun ImageEditorScreen(
         val sel = next.firstOrNull { it.id == selectedIdState.value }
         if (sel == null) selectedIdState.value = null else syncDefaults(sel)
         draftState.value = null
-        showTextSheet = false
+        composingText = false
+        editingTextId = null
+        textEditBaseLayers = null
+        textDraft = ""
         focusManager.clearFocus()
     }
 
@@ -363,66 +369,110 @@ fun ImageEditorScreen(
         panState.value = Offset.Zero
     }
 
+    fun setTextDraft(next: String) {
+        textDraft = next.take(MAX_TEXT_CHARS)
+        val draftLayer = draftState.value as? TextLayer
+        if (draftLayer != null) {
+            draftState.value = draftLayer.copy(text = textDraft)
+        }
+    }
+
     fun openAddText() {
         focusManager.clearFocus()
+        val cs = canvasSizeState.value
+        val at = if (cs.width > 0 && cs.height > 0) {
+            screenToNorm(Offset(cs.width / 2f, cs.height / 2f), cs, zoomState.value, panState.value)
+        } else {
+            Offset(0.5f, 0.5f)
+        }
+        val count = layersState.value.count { it is TextLayer } + 1
+        val id = nextIdState.value
+        nextIdState.value += 1L
         editingTextId = null
+        textEditBaseLayers = null
         textDraft = ""
-        showTextSheet = true
+        selectedIdState.value = null
+        toolState.value = EditorTool.MOVE
+        draftState.value = TextLayer(
+            id = id,
+            name = "文字 $count",
+            text = "",
+            color = defaultColorState.value,
+            size = defaultTextSizeState.value,
+            x = at.x.coerceIn(0.1f, 0.9f),
+            y = at.y.coerceIn(0.1f, 0.9f),
+            plate = defaultPlateState.value,
+        )
+        composingText = true
     }
 
     fun openEditText(layer: TextLayer) {
         focusManager.clearFocus()
         editingTextId = layer.id
         textDraft = layer.text
-        showTextSheet = true
+        textEditBaseLayers = layersState.value
+        layersState.value = layersState.value.filterNot { it.id == layer.id }
+        selectedIdState.value = null
+        draftState.value = layer
+        composingText = true
     }
 
     fun appendTextDraft(snippet: String) {
         val next = if (textDraft.isBlank()) snippet else "${textDraft.trimEnd()} $snippet"
-        textDraft = next.take(90)
+        setTextDraft(next)
     }
 
     fun confirmText() {
         val content = textDraft.trim()
         if (content.isEmpty()) return
         val editId = editingTextId
+        val draftLayer = draftState.value as? TextLayer
         if (editId != null) {
-            val current = layersState.value.firstOrNull { it.id == editId } as? TextLayer ?: return
-            if (current.text != content) {
-                pushHistory()
-                layersState.value = layersState.value.map {
-                    if (it.id == editId) current.copy(text = content.take(90)) else it
+            val base = textEditBaseLayers ?: layersState.value
+            val current = base.firstOrNull { it.id == editId } as? TextLayer
+            if (current != null) {
+                val updated = current.copy(text = content.take(MAX_TEXT_CHARS))
+                if (current.text != updated.text) {
+                    pushHistory(base)
+                    layersState.value = base.map { if (it.id == editId) updated else it }
+                } else {
+                    layersState.value = base
                 }
-            }
-        } else {
-            val id = nextIdState.value
-            nextIdState.value += 1L
-            val cs = canvasSizeState.value
-            val at = if (cs.width > 0 && cs.height > 0) {
-                screenToNorm(Offset(cs.width / 2f, cs.height / 2f), cs, zoomState.value, panState.value)
+                selectedIdState.value = editId
+                syncDefaults(updated)
             } else {
-                Offset(0.5f, 0.5f)
+                layersState.value = base
             }
-            val count = layersState.value.count { it is TextLayer } + 1
-            val layer = TextLayer(
-                id = id,
-                name = "文字 $count",
-                text = content.take(90),
-                color = defaultColorState.value,
-                size = defaultTextSizeState.value,
-                x = at.x.coerceIn(0.1f, 0.9f),
-                y = at.y.coerceIn(0.1f, 0.9f),
-                plate = defaultPlateState.value,
-            )
+        } else if (draftLayer != null) {
+            val layer = draftLayer.copy(text = content.take(MAX_TEXT_CHARS))
             pushHistory()
             layersState.value = layersState.value + layer
-            selectedIdState.value = id
+            selectedIdState.value = layer.id
             syncDefaults(layer)
             toolState.value = EditorTool.MOVE
         }
-        showTextSheet = false
+        composingText = false
         editingTextId = null
+        textEditBaseLayers = null
         textDraft = ""
+        draftState.value = null
+        focusManager.clearFocus()
+        hapticTap()
+    }
+
+    fun cancelTextEdit() {
+        val base = textEditBaseLayers
+        if (base != null) {
+            layersState.value = base
+            selectedIdState.value = editingTextId
+        } else {
+            selectedIdState.value = null
+        }
+        composingText = false
+        editingTextId = null
+        textEditBaseLayers = null
+        textDraft = ""
+        draftState.value = null
         focusManager.clearFocus()
         hapticTap()
     }
@@ -440,6 +490,7 @@ fun ImageEditorScreen(
     // ----------------------------------------------------------- gestures
 
     fun beginSingle(startScreen: Offset): CanvasDrag? {
+        if (composingText) return null
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return null
         val startNorm = screenToNorm(startScreen, cs, zoomState.value, panState.value)
@@ -551,7 +602,7 @@ fun ImageEditorScreen(
     }
 
     fun handleTapScreen(screen: Offset) {
-        if (toolState.value != EditorTool.MOVE) return
+        if (composingText || toolState.value != EditorTool.MOVE) return
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return
         val norm = screenToNorm(screen, cs, zoomState.value, panState.value)
@@ -586,9 +637,9 @@ fun ImageEditorScreen(
 
     val focusedSelectedBounds = selected?.let { layerBoundsNorm(it, previewSource.width, previewSource.height, typeface) }
 
-    LaunchedEffect(showTextSheet) {
-        if (showTextSheet) {
-            delay(280)
+    LaunchedEffect(composingText) {
+        if (composingText) {
+            delay(180)
             runCatching { textFocus.requestFocus() }
         }
     }
@@ -612,43 +663,60 @@ fun ImageEditorScreen(
         }
     }
 
-    BackHandler(enabled = showTextSheet) {
-        showTextSheet = false
-        editingTextId = null
-        focusManager.clearFocus()
-    }
-    BackHandler(enabled = !showTextSheet) { onCancel() }
+    BackHandler(enabled = composingText) { cancelTextEdit() }
+    BackHandler(enabled = !composingText) { onCancel() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Paper)
-            .then(if (applySystemInsets) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier),
+            .then(if (applySystemInsets) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
+            .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().height(48.dp).padding(start = 4.dp, end = 12.dp),
+                Modifier.fillMaxWidth().height(48.dp).padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextAction(text = "取消", onClick = onCancel)
+                EditorIconButton(
+                    glyph = PixelGlyph.Close,
+                    description = if (composingText) "取消文字" else "取消",
+                    onClick = { if (composingText) cancelTextEdit() else onCancel() },
+                )
                 Spacer(Modifier.weight(1f))
-                TextAction(
-                    text = "撤销",
+                EditorIconButton(
+                    glyph = PixelGlyph.ArrowLeft,
+                    description = "撤销",
+                    enabled = !composingText && undoState.value.isNotEmpty(),
                     onClick = { undo() },
-                    enabled = undoState.value.isNotEmpty(),
                 )
-                Spacer(Modifier.width(10.dp))
-                TextAction(
-                    text = "重做",
+                EditorIconButton(
+                    glyph = PixelGlyph.ArrowRight,
+                    description = "重做",
+                    enabled = !composingText && redoState.value.isNotEmpty(),
                     onClick = { redo() },
-                    enabled = redoState.value.isNotEmpty(),
                 )
-                Spacer(Modifier.width(14.dp))
-                TextAction(
-                    text = if (applying) "正在生成…" else applyLabel,
-                    onClick = { applyEdit() },
-                    underlined = true,
-                    enabled = hasVisibleContent && !applying,
+                Spacer(Modifier.width(6.dp))
+                EditorIconButton(
+                    glyph = PixelGlyph.Check,
+                    description = when {
+                        applying -> "正在生成…"
+                        composingText -> "完成文字"
+                        else -> applyLabel
+                    },
+                    enabled = if (composingText) {
+                        textDraft.isNotBlank()
+                    } else {
+                        hasVisibleContent && !applying
+                    },
+                    prominent = true,
+                    onClick = {
+                        if (composingText) {
+                            confirmText()
+                        } else {
+                            applyEdit()
+                        }
+                    },
                 )
             }
             InkRule()
@@ -808,16 +876,76 @@ fun ImageEditorScreen(
 
             Column(Modifier.fillMaxWidth().background(Paper)) {
                 InkRule()
+                if (composingText) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        UnderlineField(
+                            label = if (editingTextId != null) "编辑文字" else "添加文字",
+                            value = textDraft,
+                            onValueChange = { setTextDraft(it) },
+                            placeholder = "输入文字，或用快捷文字…",
+                            singleLine = false,
+                            focusRequester = textFocus,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextAction(text = "CQ", onClick = { appendTextDraft("CQ CQ DE") }, underlined = true)
+                            Spacer(Modifier.width(10.dp))
+                            TextAction(text = "73", onClick = { appendTextDraft("73") }, underlined = true)
+                            Spacer(Modifier.width(10.dp))
+                            TextAction(text = "QSL", onClick = { appendTextDraft("QSL") }, underlined = true)
+                            Spacer(Modifier.width(10.dp))
+                            TextAction(
+                                text = "日期",
+                                onClick = { appendTextDraft(dateStamp(System.currentTimeMillis())) },
+                                underlined = true,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            TextAction(text = "取消", onClick = { cancelTextEdit() })
+                            Spacer(Modifier.width(8.dp))
+                            TextAction(
+                                text = "完成",
+                                onClick = { confirmText() },
+                                underlined = true,
+                                enabled = textDraft.isNotBlank(),
+                            )
+                        }
+                    }
+                } else {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MiniChip("移动", selected = tool == EditorTool.MOVE) { chooseTool(EditorTool.MOVE) }
-                    MiniChip("文字") { openAddText() }
-                    MiniChip("箭头", selected = tool == EditorTool.ARROW) { chooseTool(EditorTool.ARROW) }
-                    MiniChip("方框", selected = tool == EditorTool.RECT) { chooseTool(EditorTool.RECT) }
-                    MiniChip("画笔", selected = tool == EditorTool.BRUSH) { chooseTool(EditorTool.BRUSH) }
+                    EditorToolButton(
+                        glyph = PixelGlyph.Move,
+                        label = "选择",
+                        active = tool == EditorTool.MOVE,
+                        onClick = { chooseTool(EditorTool.MOVE) },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Brush,
+                        label = "涂鸦",
+                        active = tool == EditorTool.BRUSH,
+                        onClick = { chooseTool(EditorTool.BRUSH) },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Text,
+                        label = "文字",
+                        active = false,
+                        onClick = { openAddText() },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.ArrowRight,
+                        label = "箭头",
+                        active = tool == EditorTool.ARROW,
+                        onClick = { chooseTool(EditorTool.ARROW) },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Square,
+                        label = "方框",
+                        active = tool == EditorTool.RECT,
+                        onClick = { chooseTool(EditorTool.RECT) },
+                    )
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
@@ -947,6 +1075,7 @@ fun ImageEditorScreen(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
                 }
+                }
                 if (error != null) {
                     NoticeStrip(
                         message = error!!,
@@ -957,59 +1086,72 @@ fun ImageEditorScreen(
             }
         }
 
-        if (showTextSheet) {
-            PoemBottomSheet(
-                title = if (editingTextId != null) "编辑文字" else "添加文字",
-                cnLabel = "文字",
-                enLabel = "TEXT",
-                onDismiss = {
-                    showTextSheet = false
-                    editingTextId = null
-                    focusManager.clearFocus()
+
+    }
+}
+
+@Composable
+private fun EditorIconButton(
+    glyph: PixelGlyph,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    prominent: Boolean = false,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .then(if (prominent) Modifier.background(if (enabled) Ink else Rule) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            PixelGlyph(
+                glyph = glyph,
+                size = 18.dp,
+                tint = when {
+                    !enabled -> Faint
+                    prominent -> Paper
+                    else -> Ink
                 },
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                ) {
-                    Text("最多 90 字，支持多行。", style = PoemType.meta.copy(fontSize = 11.sp))
-                    Spacer(Modifier.height(6.dp))
-                    UnderlineField(
-                        label = "内容",
-                        value = textDraft,
-                        onValueChange = { if (it.length <= 90) textDraft = it },
-                        placeholder = "输入文字，或用快捷文字…",
-                        singleLine = false,
-                        focusRequester = textFocus,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextAction(text = "CQ", onClick = { appendTextDraft("CQ CQ DE") }, underlined = true)
-                        Spacer(Modifier.width(14.dp))
-                        TextAction(text = "73", onClick = { appendTextDraft("73") }, underlined = true)
-                        Spacer(Modifier.width(14.dp))
-                        TextAction(text = "QSL", onClick = { appendTextDraft("QSL") }, underlined = true)
-                        Spacer(Modifier.width(14.dp))
-                        TextAction(
-                            text = "日期",
-                            onClick = { appendTextDraft(dateStamp(System.currentTimeMillis())) },
-                            underlined = true,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryAction(
-                        text = "确定",
-                        caption = "DONE",
-                        active = false,
-                        enabled = textDraft.isNotBlank(),
-                        onClick = { confirmText() },
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-            }
+            )
         }
+    }
+}
+
+@Composable
+private fun EditorToolButton(
+    glyph: PixelGlyph,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(56.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .background(if (active) Ink else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            PixelGlyph(glyph = glyph, size = 18.dp, tint = if (active) Paper else Ink)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = PoemType.tinyCaption.copy(color = if (active) Ink else Muted),
+            maxLines = 1,
+        )
     }
 }
 
