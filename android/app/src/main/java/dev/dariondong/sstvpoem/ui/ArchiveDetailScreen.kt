@@ -158,8 +158,7 @@ fun ArchiveDetailScreen(
         }
     }
 
-    val digital = ModeCatalog.isDigital(item.modeId)
-    val vis = ModeCatalog.byId(item.modeId)?.visCode?.takeIf { !digital }
+    val vis = ModeCatalog.byId(item.modeId)?.visCode
     val heading = callsign.ifBlank { item.modeName }
     val subtitle = buildString {
         append(item.modeName)
@@ -269,11 +268,7 @@ fun ArchiveDetailScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = when {
-                        digital -> "9K6 BPSK"
-                        vis != null -> "VIS ${vis.toString().padStart(2, '0')}"
-                        else -> "SSTV"
-                    },
+                    text = if (vis != null) "VIS ${vis.toString().padStart(2, '0')}" else "SSTV",
                     style = PoemType.captionMuted,
                     maxLines = 1,
                 )

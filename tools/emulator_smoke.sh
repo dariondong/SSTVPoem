@@ -530,36 +530,6 @@ else
   echo "share WAV not found by text"
 fi
 
-# SSDV image/packet encoding: the action sits under the WAV controls. Use the
-# default 320x240 / quality 4 / callsign SITVPO, save the .ssdv + embedded JPEG
-# into Download/SITVPoem and verify MediaStore wrote both files.
-sleep 1
-if tap_by_text "SSDV 包 / JPEG"; then
-  sleep 2
-  shot 15b-ssdv-encode-sheet.png
-  capture_ui screens/ui-ssdv-encode-sheet.xml
-  if tap_by_text "保存 .ssdv"; then
-    sleep 6
-    shot 15c-ssdv-encode-saved.png
-    capture_ui screens/ui-ssdv-encode-saved.xml
-    adb shell ls -l /sdcard/Download/SITVPoem > screens/ssdv-encode-dir.txt 2>&1 || true
-    adb shell ls -t /sdcard/Download/SITVPoem/SITVPoem_SSDV_*.ssdv 2>/dev/null | head -1 | tr -d '\r' > screens/ssdv-latest-path.txt || true
-    adb shell ls -t /sdcard/Download/SITVPoem/SITVPoem_SSDV_*.jpg 2>/dev/null | head -1 | tr -d '\r' > screens/ssdv-latest-jpg-path.txt || true
-    if [ -s screens/ssdv-latest-path.txt ]; then
-      adb pull "$(cat screens/ssdv-latest-path.txt)" screens/ 2>/dev/null || true
-    fi
-    if [ -s screens/ssdv-latest-jpg-path.txt ]; then
-      adb pull "$(cat screens/ssdv-latest-jpg-path.txt)" screens/ 2>/dev/null || true
-    fi
-  else
-    echo "save .ssdv not found by text"
-    adb shell input keyevent 4
-    sleep 1
-  fi
-else
-  echo "SSDV encode action not found by text"
-fi
-
 # 04 Settings + scroll down.
 adb shell input tap 945 2280
 sleep 3
@@ -604,55 +574,13 @@ fi
 adb shell input tap 135 2280
 sleep 2
 
-# Open the mode sheet on the receive page, select the receive-only SSDV
-# digital mode, and run the bundled ASRTU-1 100 s demo (2x = ~50 s). The clip
-# has no EOI packet, so the receiver finalises one PARTIAL image on EOF.
+# Open the mode sheet on the receive page.
 if tap_by_text "更换"; then
   sleep 2
   shot 11-mode-sheet.png
   capture_ui screens/ui-mode-sheet.xml
-  if tap_by_text "SSDV · ASRTU-1"; then
-    sleep 2
-    shot 11b-mode-ssdv.png
-    capture_ui screens/ui-mode-ssdv.xml
-    # The demo/import links sit below the fold; bring them into view first.
-    adb shell input swipe 540 1800 540 900 400
-    sleep 1
-    shot 11b2-ssdv-scrolled.png
-    capture_ui screens/ui-ssdv-scrolled.xml
-    if tap_by_text "播放演示信号"; then
-      sleep 2
-      # Back to the top so the live plate is captured with the page title.
-      adb shell input swipe 540 800 540 2000 300
-      adb shell input swipe 540 800 540 2000 300
-      sleep 1
-      shot 11c-ssdv-start.png
-      capture_ui screens/ui-ssdv-start.xml
-      sleep 30
-      shot 11d-ssdv-listening.png
-      capture_ui screens/ui-ssdv-listening.xml
-      sleep 30
-      shot 11e-ssdv-complete.png
-      capture_ui screens/ui-ssdv-complete.xml
-      if tap_by_text "保存图像"; then
-        sleep 2
-        shot 11f-ssdv-saved.png
-        capture_ui screens/ui-ssdv-saved.xml
-      elif tap_by_text "保存当前"; then
-        sleep 2
-        shot 11f-ssdv-saved.png
-        capture_ui screens/ui-ssdv-saved.xml
-      else
-        echo "SSDV save bar action not found"
-      fi
-    else
-      echo "SSDV demo action not found"
-    fi
-  else
-    echo "SSDV mode row not found; closing mode sheet"
-    adb shell input keyevent 4
-    sleep 1
-  fi
+  adb shell input keyevent 4
+  sleep 1
 else
   echo "mode row not found by text"
 fi

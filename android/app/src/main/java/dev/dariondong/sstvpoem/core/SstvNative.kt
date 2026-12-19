@@ -54,14 +54,6 @@ object SstvNative {
     external fun status(handle: Long): String
 
     /**
-     * End-of-stream hook. For SSDV (mode 21) it flushes the soundmodem and
-     * finalises the current image as a partial result when no EOI packet
-     * arrived; analog SSTV ignores it.
-     */
-    @JvmStatic
-    external fun finish(handle: Long)
-
-    /**
      * Copies the current image into [out] (ARGB, row-major, width*height).
      * Returns the imageSeq, -1 when no image exists, -2 when [out] is too small.
      */
@@ -90,23 +82,4 @@ object SstvNative {
 
     @JvmStatic
     external fun destroyEncoder(handle: Long)
-
-    // ------------------------------------------------------------ SSDV encoder
-
-    /**
-     * Encode a baseline JPEG into standard 256-byte SSDV packets (normal mode,
-     * with Reed-Solomon parity). Returns the packet stream, or null on failure.
-     * [callsign] is truncated to six characters and sanitized by the C encoder.
-     */
-    @JvmStatic
-    external fun encodeSsdvJpeg(
-        jpeg: ByteArray,
-        callsign: String,
-        imageId: Int,
-        quality: Int,
-    ): ByteArray?
-
-    /** Decode a standard 256-byte SSDV packet stream into its JPEG, or null. */
-    @JvmStatic
-    external fun decodeSsdvPackets(packets: ByteArray): ByteArray?
 }

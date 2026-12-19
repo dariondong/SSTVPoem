@@ -127,7 +127,7 @@ fun ArchiveScreen(
                 // No recording metadata for an imported WAV: follow the
                 // current manual RX mode, otherwise Auto/VIS.
                 val rx = ReceiverController.state.value
-                val mode = if (!rx.auto && rx.modeId in 1..21) rx.modeId else 0
+                val mode = if (!rx.auto && rx.modeId in 1..20) rx.modeId else 0
                 ReceiverController.startFastDecode(context, file, mode)
                 onGoReceive()
             }.onFailure { t ->

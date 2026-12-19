@@ -16,12 +16,8 @@ jni = "0.21"
 rustfft = "6"
 serde_json = "1"
 sstv = "0.1.1"
-jpeg-decoder = { version = "0.3", default-features = false }
 # Only used by the host-side demo encoder (examples/demo_wav.rs). Not built for Android.
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
-
-[build-dependencies]
-cc = "1"
 
 [features]
 default = []

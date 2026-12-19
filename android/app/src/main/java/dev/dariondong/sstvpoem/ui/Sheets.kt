@@ -61,19 +61,6 @@ fun ModePickerSheet(
                     )
                 }
             }
-            if (allowAuto) {
-                item(key = "digital-head") { SheetSectionHeading(cn = "数字", en = "DIGITAL") }
-                item(key = "ssdv") {
-                    ModeListRow(
-                        mode = ModeCatalog.ssdv,
-                        displayName = "SSDV · ASRTU-1",
-                        specs = "9k6 BPSK / CCSDS  /  48 kHz · 12 kHz IF",
-                        visLabel = "SSDV",
-                        selected = selectedModeId == ModeCatalog.ssdv.id,
-                        onClick = { onSelect(ModeCatalog.ssdv.id) },
-                    )
-                }
-            }
             item(key = "common-head") { SheetSectionHeading(cn = "常用", en = "COMMON") }
             items(
                 items = ModeCatalog.all.filter { it.featured },
@@ -110,11 +97,7 @@ fun ModePickerSheet(
                 .padding(horizontal = 20.dp, vertical = 11.dp),
         ) {
             Text(
-                text = if (allowAuto) {
-                    "SSDV 仅接收：48 kHz 音频、9k6 BPSK 信号在 12 kHz IF；需从 SDR/电台的 12 kHz IF 输出接入。VIS — Vertical Interval Signaling；手动锁定用于校准头被噪声淹没的情况。"
-                } else {
-                    "VIS — Vertical Interval Signaling. 接收时由 8 位码识别模式；手动锁定用于校准头被噪声淹没的情况。"
-                },
+                text = "VIS — Vertical Interval Signaling. 接收时由 8 位码识别模式；手动锁定用于校准头被噪声淹没的情况。",
                 style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
             )
         }

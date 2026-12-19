@@ -96,48 +96,6 @@ object ExportUtils {
         }
     }
 
-
-    /**
-     * Saves arbitrary bytes into `Download/SITVPoem` via MediaStore. Used by the
-     * SSDV encoder for `.ssdv` packet files and their embedded JPEG. Returns the
-     * human-readable relative path on success.
-     */
-    fun saveBytesToDownloads(
-        context: Context,
-        bytes: ByteArray,
-        displayName: String,
-        mimeType: String,
-    ): String? {
-        if (displayName.isBlank()) return null
-        val app = context.applicationContext
-        val folder = "${Environment.DIRECTORY_DOWNLOADS}/$GALLERY_ALBUM"
-        val resolver = app.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, displayName)
-            put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, folder)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val uri: Uri = try {
-            resolver.insert(collection, values)
-        } catch (t: Throwable) {
-            null
-        } ?: return null
-        return try {
-            resolver.openOutputStream(uri)?.use { out ->
-                out.write(bytes)
-                out.flush()
-            } ?: throw IllegalStateException("无法写入下载目录")
-            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-            resolver.update(uri, done, null, null)
-            "$folder/$displayName"
-        } catch (t: Throwable) {
-            runCatching { resolver.delete(uri, null, null) }
-            null
-        }
-    }
-
     /** Opens the system share sheet for an archived PNG. */
     fun shareImage(context: Context, item: ArchiveItem) {
         val app = context.applicationContext

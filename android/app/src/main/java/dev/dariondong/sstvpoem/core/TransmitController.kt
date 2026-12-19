@@ -79,7 +79,7 @@ object TransmitController {
     fun play(context: Context, modeId: Int, argb: IntArray) {
         val app = context.applicationContext
         val mode = ModeCatalog.byId(modeId)
-        if (mode == null || mode.id == 0 || !ModeCatalog.isEncodable(modeId)) {
+        if (mode == null || mode.id == 0) {
             _state.update { it.copy(playing = false, error = "无效的编码模式。") }
             return
         }
@@ -157,7 +157,7 @@ object TransmitController {
     suspend fun exportWav(context: Context, modeId: Int, argb: IntArray): File? = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val mode = ModeCatalog.byId(modeId)
-        if (mode == null || mode.id == 0 || !ModeCatalog.isEncodable(modeId)) {
+        if (mode == null || mode.id == 0) {
             setExportError("无效的编码模式。")
             return@withContext null
         }
