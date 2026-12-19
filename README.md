@@ -40,9 +40,9 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Archive detail](docs/screenshots/detail.png) | ![Recordings](docs/screenshots/recordings.png) | ![Recording export](docs/screenshots/recording-exported.png) |
 
-| 解码模式（弱 VIS / 手动） | 录音 · 系统分享面板 | 选段解码 · 模式与双柄 |
+| 选段解码 · 更换模式 | 录音 · 系统分享面板 | 选段解码 · 模式与双柄 |
 |---|---|---|
-| ![Decode mode](docs/screenshots/decode-mode.png) | ![Recording share](docs/screenshots/recording-share.png) | ![Clip range](docs/screenshots/clip-sheet.png) |
+| ![Clip mode](docs/screenshots/clip-mode.png) | ![Recording share](docs/screenshots/recording-share.png) | ![Clip range](docs/screenshots/clip-sheet.png) |
 
 | 选区解码完成 | 本次接收 · 保留已收图像 | 音频快速解码 |
 |---|---|---|
@@ -51,6 +51,10 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 | 标准画布 · 图标工具栏与选中控制框 | 画布 · 原地输入文字 | 底图缩放 125% |
 |---|---|---|
 | ![Canvas selection](docs/screenshots/editor.png) | ![Inline text input](docs/screenshots/editor-text-input.png) | ![Canvas zoom](docs/screenshots/editor-zoom.png) |
+
+| 编码 · 裁剪/缩放取景 | 取景 · 放大到 125% | 取景应用后（画面填满） |
+|---|---|---|
+| ![Encode framing](docs/screenshots/framing.png) | ![Framing zoom](docs/screenshots/framing-zoom.png) | ![Framing applied](docs/screenshots/framing-applied.png) |
 
 | 编码编辑记录 |
 |---|
@@ -64,7 +68,7 @@ SSTVPoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Encoder presets](docs/screenshots/presets.png) | ![WAV saved](docs/screenshots/wav-saved.png) | ![Relaunch](docs/screenshots/relaunch-encode.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`解码模式`、`系统分享面板`、`本次接收`、`原地输入文字` 来自 v0.8.0 的弱 VIS / 编辑器验证。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`系统分享面板`、`本次接收`、`原地输入文字` 来自 v0.8.0；`选段解码 · 更换模式`、`编码 · 裁剪/缩放取景` 来自 v0.9.0 的验证。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
 
 <p align="center">
   <img src="assets/test_card@3x.png" alt="SSTVPoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
@@ -281,7 +285,11 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - 守听录音修复：模拟器麦克风守听后进入 `档案 → 录音`，列表出现一段 `00:11 · 1.0 MB · 守听` 的 WAV（与 `00:37 · 演示` 并存），确认采集收尾、无图保留与列表刷新正常。根因是此前麦克风采集 `finally` 从未调用录音收尾，`.wav.part` 永远不进入列表。
 - 录音导出 / 选段解码 / VIS 切帧（v0.7.0 候选包）：`档案 → 录音` 点 `导出` 后列表浮出 `已导出到 Download/SSTVPoem/dm_<时间>_48000.wav`，`adb shell ls -l /sdcard/Download/SSTVPoem` 列出 3.6 MB 的原始录音 WAV；`选段解码` 打开带双柄的波形（显示 `00:00 / 选区 00:37 / 00:37`），`解码选区` 按钮完整显示在手势条上方；`全选` → `解码选区` 后回到接收页，Robot 36 解出 `DONE / 100%`（来源“音频文件”）；此前 `快速解码`、`回放 2×`、守听录音、标准画布、编码预设/编辑记录/保存 WAV 与关于页更新检查保持通过；无崩溃。Rust 侧 VIS 边界测试（截断 A + B、手动中途切入、自动中途切入、接收端双图保留；v0.8.0 又加入损坏 VIS 的手动软前导切帧）与全部原测试通过。
 - 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVPoem/...`，`adb shell ls -l /sdcard/Download/SSTVPoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
-- 弱 VIS / 手动解码 / 会话图库 / 分享 / 编辑器（v0.8.0 候选包）：`档案 → 录音` 的 `更换` 打开解码模式弹层并选中 `Robot 36`（顶部显示 `解码模式 · Robot 36`）；`导出` 后 `分享` 调起系统 Quick Share 面板（此前 FileProvider 未放行 `files/recordings`，分享无反应）；`选段解码` 弹层显示 `解码模式 · Robot 36`，`解码选区` 按钮完整可见；全速/选段/2× 回放均以手动模式解出 Robot 36（`DONE / 100%`，来源“音频文件/录音回放”）；快速解码后的接收页出现 `本次接收 1 张 · 查看`，图库显示 `1 / 1 · Robot 36 · 完整 · 00:36 · 音频文件` 并可 `保存`；编辑器 `文字` 改为原地输入、键盘上方输入 `73`、`完成` 后选中文字并拖动/缩放、画箭头/涂鸦、`撤销`/`重做`、`存为新档案` 全部通过；无崩溃。Rust 端新增 `manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`，损坏 VIS 码位时手动模式仍在前导处切开 A 并解出 B；12 项 e2e + 编码测试全过，`cargo fmt --check` / `clippy -D warnings` 通过。
+- 弱 VIS / 手动解码 / 会话图库 / 分享 / 编辑器（v0.8.0 候选包）：`档案 → 录音` 的 `更换` 打开解码模式弹层并选中 `Robot 36`（顶部显示 `解码模式 · Robot 36`；**v0.9.0 已移除这个档案顶部选择器，改为录音继承接收模式**）；`导出` 后 `分享` 调起系统 Quick Share 面板（此前 FileProvider 未放行 `files/recordings`，分享无反应）；`选段解码` 弹层显示 `解码模式 · Robot 36`，`解码选区` 按钮完整可见；全速/选段/2× 回放均以手动模式解出 Robot 36（`DONE / 100%`，来源“音频文件/录音回放”）；快速解码后的接收页出现 `本次接收 1 张 · 查看`，图库显示 `1 / 1 · Robot 36 · 完整 · 00:36 · 音频文件` 并可 `保存`；编辑器 `文字` 改为原地输入、键盘上方输入 `73`、`完成` 后选中文字并拖动/缩放、画箭头/涂鸦、`撤销`/`重做`、`存为新档案` 全部通过；无崩溃。Rust 端新增 `manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`，损坏 VIS 码位时手动模式仍在前导处切开 A 并解出 B；12 项 e2e + 编码测试全过，`cargo fmt --check` / `clippy -D warnings` 通过。
+- 录音模式继承 / 编码取景裁剪缩放（v0.9.0 候选包）：
+  - `档案 → 录音` 顶部不再有全局 `解码模式` 行；每行元信息显示继承模式。初始演示录音显示 `自动 VIS`。`选段解码` 弹层内 `更换` → `Robot 36`，弹层显示 `解码模式 · Robot 36`；选区解码完成后回到列表，该录音元信息变为 `Robot 36`；随后 `快速解码` 以手动模式解出 `DONE / 100%`，`回放 2×` 正常。
+  - 编码页 `构图` 出现 `裁剪/缩放`；打开全屏 `调整取景`（`目标画面 Robot 36 · 320 × 240`），`放大` 到 `缩放 125%`、拖动、`应用取景`；返回编码页显示 `已应用裁剪/缩放：框内画面填满 320×240…`，预览实际裁剪并填满；底部 `缩小 / 放大 / 重置` 与顶部关闭/确认均完整可见、可点。`留边` 可清除自定义取景；无崩溃。
+  - 原有原地文字、会话图库、分享、演示接收、预设、编辑记录、WAV 保存等回归通过。Rust：15 单元 + 12 e2e + 6 编码器测试通过；fmt/clippy 通过。
 - 应用内更新：以 v0.2.0 正式包运行 `Emulator smoke`（`release_tag=v0.2.0`、`update_test=true`），关于页发现 v0.2.1 → 按 x86_64 ABI 下载 → 与同名 `.sha256` 比对 → 交给系统安装器 → 安装完成后 `dumpsys package` 显示 `versionName=0.2.1`。截图见 [`about.png`](docs/screenshots/about.png)、[`update-installed.png`](docs/screenshots/update-installed.png) 及 Actions artifact。v0.3.0 至 v0.6.0 的更新通道复用同一实现。
 - 验证边界：系统文件选择器（DocumentsUI）导入本机 WAV 的路径没有在模拟器里自动点击；它复用的快速解码管线已用录音验证，导入复制与 PCM WAV 校验由构建覆盖，建议真机手动试一次。相册选图、设备选择、备注编辑、保存到相册等细节路径同样由代码/构建覆盖。模拟器没有真实射频信号，逐模式 VIS 接收由 Rust 端到端测试覆盖。
 - 设计 QA：像素字体覆盖检查（拉丁/中文由 Fusion Pixel 覆盖，未支持的 ≈ 不用在像素字层）；真机/模拟器截图逐轮对照 `docs/DESIGN.md`。
