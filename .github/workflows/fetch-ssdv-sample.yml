@@ -11,10 +11,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sample
-          curl -sSL --max-time 240 -o sample/asrtu1_ssdv.ogg \
+          got=0
+          for url in \
             'https://network-satnogs.freetls.fastly.net/media/data_obs/2025/10/30/13/12647974/satnogs_12647974_2025-10-30T13-48-57.ogg' \
-            || curl -sSL --max-time 240 -o sample/asrtu1_ssdv.ogg \
-            'https://archive.org/download/satnogs-observations-012640001-012650000/satnogs-observations-012647001-012648000.zip/satnogs_12647974_2025-10-30T13-48-57.ogg'
+            'https://archive.org/download/satnogs-observations-012640001-012650000/satnogs-observations-012647001-012648000.zip/satnogs_12647974_2025-10-30T13-48-57.ogg'; do
+            echo "trying $url"
+            if curl -fSL --retry 2 --max-time 240 -o sample/asrtu1_ssdv.ogg "$url"; then
+              if file sample/asrtu1_ssdv.ogg | grep -qiE 'ogg|audio'; then got=1; break; fi
+            fi
+          done
+          test "$got" = 1
           ls -l sample
           file sample/asrtu1_ssdv.ogg
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
