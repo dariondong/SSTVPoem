@@ -406,7 +406,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                     if (receivedBitmap != null) {
                         Image(
                             bitmap = receivedBitmap,
-                            contentDescription = "收到的 SSTV 图像",
+                            contentDescription = if (digital) "收到的 SSDV 图像" else "收到的 SSTV 图像",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -444,16 +444,20 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 }
 
                 Spacer(Modifier.height(8.dp))
-                SpectrumPanel(
-                    spectrum = state.spectrum,
-                    active = listening,
-                )
+                if (digital) {
+                    DigitalPanel()
+                } else {
+                    SpectrumPanel(
+                        spectrum = state.spectrum,
+                        active = listening,
+                    )
+                }
 
                 Spacer(Modifier.height(4.dp))
                 Rule()
                 ModeRow(value = modeValue, onClick = { showModeSheet = true })
                 Rule()
-                TelemetryRow(state = state, dataActive = dataActive)
+                TelemetryRow(state = state, dataActive = dataActive, digital = digital)
 
                 val errorText = permissionMessage ?: state.error
                 if (errorText != null) {
@@ -684,11 +688,50 @@ private fun ModeRow(value: String, onClick: () -> Unit) {
 }
 
 /**
+ * The digital receiver has no 600–2800 Hz SSTV waterfall. This strip keeps the
+ * same footprint and typography as [SpectrumPanel] but shows only honest SSDV
+ * information: 9k6 BPSK/CCSDS, 48 kHz audio and the 12 kHz IF contract.
+ */
+@Composable
+private fun DigitalPanel() {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PixelLabel(cn = "数字", en = "DIGITAL")
+            Spacer(Modifier.weight(1f))
+            Text("9K6 BPSK / CCSDS", style = PoemType.tinyCaption.copy(letterSpacing = 0.3.sp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink))
+        Box(
+            Modifier.fillMaxWidth().height(58.dp).background(Paper),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                "SSDV 数字图像 · 缺包处显示灰块 · EOI 后标 DONE",
+                style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                modifier = Modifier.padding(horizontal = 10.dp),
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("48 kHz", style = PoemType.tinyCaption)
+            Spacer(Modifier.weight(1f))
+            Text("12 kHz IF", style = PoemType.tinyCaption)
+            Spacer(Modifier.weight(1f))
+            Text("SSDV · ASRTU-1", style = PoemType.tinyCaption)
+        }
+    }
+}
+
+/**
  * Four plain data columns separated by hairlines: input level, SNR, progress,
  * time. Values are pixel numerals; units sit in the label or as small suffixes.
  */
 @Composable
-private fun TelemetryRow(state: ReceiverState, dataActive: Boolean) {
+private fun TelemetryRow(state: ReceiverState, dataActive: Boolean, digital: Boolean = false) {
     val level = dbValue(state.levelDb, dataActive)
     val snr = snrValue(state.snrDb, dataActive)
     val hasImage = state.phase != RxPhase.IDLE
@@ -696,6 +739,12 @@ private fun TelemetryRow(state: ReceiverState, dataActive: Boolean) {
     val elapsed = if (dataActive || hasImage) clockStamp(state.elapsedMs) else "00:00"
     val levelFraction = if (dataActive) ((state.levelDb + 60f) / 60f).coerceIn(0f, 1f) else 0f
     val snrFraction = if (dataActive) (state.snrDb / 40f).coerceIn(0f, 1f) else 0f
+    val stateLabel = when (state.phase) {
+        RxPhase.IMAGE -> "LIVE"
+        RxPhase.COMPLETE -> "DONE"
+        RxPhase.INCOMPLETE -> "PARTIAL"
+        RxPhase.IDLE -> "—"
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
@@ -710,24 +759,44 @@ private fun TelemetryRow(state: ReceiverState, dataActive: Boolean) {
             meterTint = Ink,
         )
         TelemetryDivider()
-        TelemetryCell(
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
-            cn = "信噪",
-            en = "SNR",
-            value = snr,
-            unit = "dB",
-            meter = snrFraction,
-            meterTint = Signal,
-        )
-        TelemetryDivider()
-        TelemetryCell(
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
-            cn = "进度",
-            en = "RX",
-            value = progress,
-            unit = "%",
-            meter = null,
-        )
+        if (digital) {
+            TelemetryCell(
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+                cn = "数字",
+                en = "DIGITAL",
+                value = "9K6",
+                unit = null,
+                meter = null,
+            )
+            TelemetryDivider()
+            TelemetryCell(
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+                cn = "状态",
+                en = "STATE",
+                value = stateLabel,
+                unit = null,
+                meter = null,
+            )
+        } else {
+            TelemetryCell(
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+                cn = "信噪",
+                en = "SNR",
+                value = snr,
+                unit = "dB",
+                meter = snrFraction,
+                meterTint = Signal,
+            )
+            TelemetryDivider()
+            TelemetryCell(
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+                cn = "进度",
+                en = "RX",
+                value = progress,
+                unit = "%",
+                meter = null,
+            )
+        }
         TelemetryDivider()
         TelemetryCell(
             modifier = Modifier.weight(1f).padding(start = 10.dp),

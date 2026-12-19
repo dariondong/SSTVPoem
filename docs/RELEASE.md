@@ -65,7 +65,9 @@ fork builds as updates to the official app.
    `Download/SITVPoem`, range-clip selection and decode, recordings fast decode
    + 2× replay, a post-mic recordings-list check, encoder preset save/load,
    editable encode records (reopen the same document and a saved record, also
-   after restarting), direct WAV save to `Download/SITVPoem` plus share, and the
+   after restarting), direct WAV save to `Download/SITVPoem` plus share, the
+   receive-only SSDV mode (select `SSDV · ASRTU-1`, run the bundled 100 s
+   ASRTU-1 demo at 2×, verify the 320×240 PARTIAL image and save it), and the
    About auto-update check. The system DocumentsUI picker for importing a local
    WAV is not auto-clicked (drive it once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
