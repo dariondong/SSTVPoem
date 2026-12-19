@@ -297,6 +297,10 @@ fun ImageFramingDialog(
                         enabled = zoom > 1.001f || pan != Offset.Zero,
                     )
                 }
+                // Dialog windows do not reliably propagate navigation-bar
+                // insets to this edge; reserve the gesture area explicitly so
+                // 缩小/放大/重置 are tappable (same issue as the clip sheet).
+                Spacer(Modifier.height(48.dp))
             }
         }
     }
