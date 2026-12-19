@@ -203,7 +203,7 @@ fun ImageEditorScreen(
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
-    val handleHitPx = with(density) { 24.dp.toPx() }
+    val handleHitPx = with(density) { 30.dp.toPx() }
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val typeface = remember(appContext) { captionTypeface(appContext) }

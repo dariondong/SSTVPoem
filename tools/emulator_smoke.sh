@@ -166,7 +166,7 @@ if tap_by_text "点按查看"; then
       shot 07c2-editor-moved.png
       capture_ui screens/ui-editor-moved.xml
       # Drag the circular rotate handle above the selected text ~45° clockwise.
-      adb shell input swipe 391 577 616 670 600
+      adb shell input swipe 386 642 587 725 600
       sleep 2
       shot 07c2b-editor-text-rotated.png
       capture_ui screens/ui-editor-text-rotated.xml

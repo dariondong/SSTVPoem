@@ -179,6 +179,7 @@ SITV Poem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）
 | `SSTVPoem-vX.Y.Z-universal.apk` | 不确定架构时的通用包 |
 
 - 每个 APK 旁都有同名 `.sha256`，另附汇总 `SHA256SUMS`。校验示例：`sha256sum -c SSTVPoem-vX.Y.Z-arm64-v8a.apk.sha256`。
+- 发布文件名与应用包名 `dev.dariondong.sstvpoem` 沿用 `SSTVPoem`，以保证已有安装能覆盖升级、旧版应用内更新能继续找到新版；安装后的应用名、界面字标、测试卡、导出目录、文档与通知均为 **SITV Poem / SLOW IMAGE**。
 - 最低 Android 10（API 29）。v0.1.0 没有应用内更新；若仍在用 0.1.0，请手动安装一次 0.2.0 或更高版本，之后可在 `设置 → 关于 SITV Poem` 内更新。
 - APK 由仓库的 GitHub Actions 构建，并用发布密钥签名（APK Signature Scheme v2）。后续版本保持同一签名，可直接覆盖安装。
 - 发布证书 SHA-256：`09:89:42:E3:CF:40:8C:A9:92:E3:39:99:72:89:86:F3:02:C8:BF:A0:D8:05:B2:D9:5E:05:DB:B6:FD:BC:BA:7C`（可用 `apksigner verify --print-certs` 核对；签名说明见 [`docs/RELEASE.md`](docs/RELEASE.md)）。
