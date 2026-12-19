@@ -121,7 +121,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
             result.onSuccess { file ->
                 // Keep a manually selected RX mode: weak-VIS audio must not fall
                 // back to Auto just because it is imported rather than live.
-                val mode = if (!state.auto && state.modeId in 1..20) state.modeId else 0
+                val mode = if (!state.auto && state.modeId in 1..21) state.modeId else 0
                 ReceiverController.startFastDecode(context, file, mode)
                 hapticTap()
             }.onFailure { t ->
@@ -270,7 +270,10 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
         RxPhase.INCOMPLETE -> "PARTIAL"
         RxPhase.IDLE -> null
     }
+    val digital = ModeCatalog.isDigital(modeId)
     val captionRight = when {
+        digital && phaseLabel != null -> "9K6 · $phaseLabel"
+        digital -> "9K6 BPSK"
         mode != null && phaseLabel != null -> "VIS ${mode.visCode.toString().padStart(2, '0')} · $phaseLabel"
         mode != null -> "VIS ${mode.visCode.toString().padStart(2, '0')}"
         state.auto -> "AUTO · VIS"

@@ -19,7 +19,8 @@ use jni::JNIEnv;
 use crate::encoder::{Encoder, EncoderHandle};
 use crate::mode::transmit_mode_from_id;
 use crate::receiver::{error_status_json, ImageCopy, Receiver};
-use crate::registry;
+use crate::registry::{self, ReceiverHandle};
+use crate::ssdv::SsdvReceiver;
 
 /// Run `body`, turning any panic into `default`. Nothing unwinds into the JVM.
 fn catch_or<T>(default: T, body: impl FnOnce() -> T) -> T {
@@ -50,6 +51,12 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_createReceiv
         let Ok(rate) = u32::try_from(sample_rate) else {
             return 0;
         };
+        if mode_id == 21 {
+            return match SsdvReceiver::new(rate) {
+                Ok(receiver) => registry::insert_ssdv(receiver),
+                Err(_) => 0,
+            };
+        }
         match Receiver::new(rate, mode_id) {
             Ok(receiver) => registry::insert_receiver(receiver),
             Err(_) => 0,
@@ -82,8 +89,32 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_setMode<'loc
     mode_id: jint,
 ) {
     catch_or((), || {
-        if let Some(receiver) = registry::get_receiver(handle) {
-            let _ = receiver.set_mode(mode_id);
+        match registry::get_receiver(handle) {
+            Some(ReceiverHandle::Sstv(receiver)) => {
+                let _ = receiver.set_mode(mode_id);
+            }
+            Some(ReceiverHandle::Ssdv(_)) => {
+                // The Kotlin controller never switches between the analog and
+                // digital families while a session is live; the SSDV mode has
+                // no sub-modes to switch to.
+            }
+            None => {}
+        }
+    });
+}
+
+/// `finish(handle: Long)` — end-of-file/end-of-demo hook. For SSDV it flushes
+/// the soundmodem and finalises the current image as a partial result when no
+/// EOI packet arrived; for analog SSTV it is a no-op.
+#[no_mangle]
+pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_finish<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    catch_or((), || {
+        if let Some(ReceiverHandle::Ssdv(receiver)) = registry::get_receiver(handle) {
+            receiver.finish();
         }
     });
 }
@@ -121,7 +152,10 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_feed<'local>
         {
             return;
         }
-        receiver.feed(&buffer);
+        match &receiver {
+            ReceiverHandle::Sstv(receiver) => receiver.feed(&buffer),
+            ReceiverHandle::Ssdv(receiver) => receiver.feed(&buffer),
+        }
     });
 }
 
@@ -134,7 +168,8 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_status<'loca
 ) -> jstring {
     catch_or(std::ptr::null_mut(), || {
         let json = catch_unwind(AssertUnwindSafe(|| match registry::get_receiver(handle) {
-            Some(receiver) => receiver.status_json(),
+            Some(ReceiverHandle::Sstv(receiver)) => receiver.status_json(),
+            Some(ReceiverHandle::Ssdv(receiver)) => receiver.status_json(),
             None => error_status_json("receiver is not available"),
         }))
         .unwrap_or_else(|_| error_status_json("internal error while reading receiver status"));
@@ -162,7 +197,11 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_image<'local
             _ => return -1,
         };
         let mut buffer = vec![0i32; array_len];
-        match receiver.image(&mut buffer) {
+        let result = match &receiver {
+            ReceiverHandle::Sstv(receiver) => receiver.image(&mut buffer),
+            ReceiverHandle::Ssdv(receiver) => receiver.image(&mut buffer),
+        };
+        match result {
             ImageCopy::None => -1,
             ImageCopy::TooSmall => -2,
             ImageCopy::Copied { seq, width, height } => {

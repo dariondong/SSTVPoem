@@ -10,10 +10,27 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use crate::encoder::EncoderHandle;
 use crate::receiver::Receiver;
+use crate::ssdv::SsdvReceiver;
+
+/// A native receiver handle can be the analog SSTV receiver or the digital
+/// SSDV receiver. Both expose the same JNI/status/image surface.
+pub enum ReceiverHandle {
+    Sstv(Arc<Receiver>),
+    Ssdv(Arc<SsdvReceiver>),
+}
+
+impl ReceiverHandle {
+    pub fn shutdown(&self) {
+        match self {
+            Self::Sstv(receiver) => receiver.shutdown(),
+            Self::Ssdv(receiver) => receiver.shutdown(),
+        }
+    }
+}
 
 struct Registry {
     next_id: i64,
-    receivers: HashMap<i64, Arc<Receiver>>,
+    receivers: HashMap<i64, ReceiverHandle>,
     encoders: HashMap<i64, Arc<EncoderHandle>>,
 }
 
@@ -47,21 +64,39 @@ fn allocate_id(registry: &mut Registry) -> i64 {
     }
 }
 
-/// Store a receiver and return its handle.
+/// Store an analog SSTV receiver and return its handle.
 pub fn insert_receiver(receiver: Receiver) -> i64 {
     let mut registry = guard();
     let id = allocate_id(&mut registry);
-    registry.receivers.insert(id, Arc::new(receiver));
+    registry
+        .receivers
+        .insert(id, ReceiverHandle::Sstv(Arc::new(receiver)));
+    id
+}
+
+/// Store a digital SSDV receiver and return its handle.
+pub fn insert_ssdv(receiver: SsdvReceiver) -> i64 {
+    let mut registry = guard();
+    let id = allocate_id(&mut registry);
+    registry
+        .receivers
+        .insert(id, ReceiverHandle::Ssdv(Arc::new(receiver)));
     id
 }
 
 /// Look up a receiver. `None` for an unknown or destroyed handle.
-pub fn get_receiver(handle: i64) -> Option<Arc<Receiver>> {
-    guard().receivers.get(&handle).cloned()
+pub fn get_receiver(handle: i64) -> Option<ReceiverHandle> {
+    guard()
+        .receivers
+        .get(&handle)
+        .map(|receiver| match receiver {
+            ReceiverHandle::Sstv(receiver) => ReceiverHandle::Sstv(Arc::clone(receiver)),
+            ReceiverHandle::Ssdv(receiver) => ReceiverHandle::Ssdv(Arc::clone(receiver)),
+        })
 }
 
 /// Remove a receiver from the registry. `None` if the handle was unknown.
-pub fn remove_receiver(handle: i64) -> Option<Arc<Receiver>> {
+pub fn remove_receiver(handle: i64) -> Option<ReceiverHandle> {
     guard().receivers.remove(&handle)
 }
 

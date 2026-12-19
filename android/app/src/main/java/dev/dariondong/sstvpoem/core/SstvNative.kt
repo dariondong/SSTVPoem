@@ -54,6 +54,14 @@ object SstvNative {
     external fun status(handle: Long): String
 
     /**
+     * End-of-stream hook. For SSDV (mode 21) it flushes the soundmodem and
+     * finalises the current image as a partial result when no EOI packet
+     * arrived; analog SSTV ignores it.
+     */
+    @JvmStatic
+    external fun finish(handle: Long)
+
+    /**
      * Copies the current image into [out] (ARGB, row-major, width*height).
      * Returns the imageSeq, -1 when no image exists, -2 when [out] is too small.
      */

@@ -29,6 +29,8 @@
 pub mod encoder;
 pub mod mode;
 pub mod receiver;
+#[allow(unsafe_code)]
+pub mod ssdv;
 pub mod telemetry;
 
 #[allow(unsafe_code)]

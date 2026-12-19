@@ -47,6 +47,8 @@ object ReceiverController {
     private const val POLL_INTERVAL_MS = 50L
     private const val MAX_PIXELS = 4_000_000L
     private const val DEMO_ASSET = "demo_robot36.wav"
+    private const val SSDV_DEMO_ASSET = "demo_ssdv.wav"
+    private const val SSDV_MODE_ID = 21
     private const val DEMO_SPEED_FACTOR = 2
     private const val DEMO_COMPLETION_GRACE_MS = 2500L
     private const val FAST_COMPLETION_GRACE_MS = 6000L
@@ -151,9 +153,10 @@ object ReceiverController {
     }
 
     /**
-     * Plays the bundled Robot 36 demo WAV through the same receiver pipeline at
-     * 2× real time. No microphone permission or foreground service is used.
-     * Stops RX/TX first and always starts in Auto (VIS) mode.
+     * Plays a bundled demo WAV through the same receiver pipeline at 2× real
+     * time. No microphone permission or foreground service is used. Stops RX/TX
+     * first. Analog selection (or Auto) plays the Robot 36 test card in Auto
+     * mode; selecting SSDV plays the bundled ASRTU-1 SSDV recording in mode 21.
      */
     fun startDemo(context: Context) {
         val app = context.applicationContext
@@ -166,15 +169,21 @@ object ReceiverController {
         // service's stopCapture() ignores a demo session, so it cannot kill us.
         stopCurrentSession(clearError = true, stopService = true)
 
-        if (!demoAssetExists(app)) {
-            setError("演示信号文件缺失（$DEMO_ASSET），无法播放演示。")
+        val ssdvDemo = _state.value.modeId == SSDV_MODE_ID
+        val asset = if (ssdvDemo) SSDV_DEMO_ASSET else DEMO_ASSET
+        if (!demoAssetExists(app, asset)) {
+            setError("演示信号文件缺失（$asset），无法播放演示。")
             return
         }
 
         // Invalidate any pending RX start request; demo runs in-process (no service).
         nextRequest()
         wantsCapture = true
-        val session = RxSession(demo = true, initialModeId = 0, appContext = app)
+        val session = RxSession(
+            demo = true,
+            initialModeId = if (ssdvDemo) SSDV_MODE_ID else 0,
+            appContext = app,
+        )
         synchronized(lifecycleLock) {
             current = session
             _frame.value = null
@@ -184,9 +193,9 @@ object ReceiverController {
                 demo = true,
                 replay = false,
                 phase = RxPhase.IDLE,
-                auto = true,
-                modeId = 0,
-                modeName = null,
+                auto = !ssdvDemo,
+                modeId = if (ssdvDemo) SSDV_MODE_ID else 0,
+                modeName = if (ssdvDemo) ModeCatalog.name(SSDV_MODE_ID) else null,
                 error = null,
             )
         }
@@ -298,6 +307,34 @@ object ReceiverController {
         val mode = normalizeMode(modeId)
         val session = current
         if (session != null && session.running) {
+            // Analog SSTV and digital SSDV use different native handles; do not
+            // call setMode across that boundary. Stop the active session and
+            // leave the newly selected mode ready for the next start.
+            if (ModeCatalog.isDigital(session.modeId) != ModeCatalog.isDigital(mode)) {
+                wantsCapture = false
+                invalidateRequests()
+                stopCurrentSession(clearError = true, stopService = true)
+                synchronized(lifecycleLock) {
+                    _state.update {
+                        it.copy(
+                            auto = mode == 0,
+                            modeId = mode,
+                            modeName = if (mode == 0) null else ModeCatalog.name(mode),
+                            phase = RxPhase.IDLE,
+                            progress = 0f,
+                            rows = 0,
+                            totalRows = 0,
+                            width = 0,
+                            height = 0,
+                            lastComplete = false,
+                            elapsedMs = 0L,
+                            spectrum = FloatArray(0),
+                            waveform = FloatArray(0),
+                        )
+                    }
+                }
+                return
+            }
             session.modeId = mode
             var nativeFailure: String? = null
             synchronized(session.nativeLock) {
@@ -481,8 +518,8 @@ object ReceiverController {
 
     // --------------------------------------------------------------- demo helpers
 
-    private fun demoAssetExists(context: Context): Boolean = try {
-        context.assets.list("")?.contains(DEMO_ASSET) == true
+    private fun demoAssetExists(context: Context, asset: String): Boolean = try {
+        context.assets.list("")?.contains(asset) == true
     } catch (t: Throwable) {
         false
     }
@@ -546,6 +583,8 @@ object ReceiverController {
                         session,
                         if (!SstvNative.available) {
                             "原生解码库不可用。"
+                        } else if (session.modeId == SSDV_MODE_ID) {
+                            "无法初始化 SSDV 解码器（需 48 kHz 音频）。"
                         } else {
                             "无法初始化 SSTV 解码器。"
                         },
@@ -707,8 +746,9 @@ object ReceiverController {
             if (!session.running) return
 
             val playback = session.playbackFile
+            val demoAsset = if (session.modeId == SSDV_MODE_ID) SSDV_DEMO_ASSET else DEMO_ASSET
             input = BufferedInputStream(
-                if (playback != null) FileInputStream(playback) else session.appContext.assets.open(DEMO_ASSET),
+                if (playback != null) FileInputStream(playback) else session.appContext.assets.open(demoAsset),
                 1 shl 16,
             )
             val buffered = input
@@ -728,6 +768,8 @@ object ReceiverController {
                         session,
                         if (!SstvNative.available) {
                             "原生解码库不可用。"
+                        } else if (session.modeId == SSDV_MODE_ID) {
+                            "无法初始化 SSDV 解码器（需 48 kHz 音频）。"
                         } else {
                             "无法初始化 SSTV 解码器。"
                         },
@@ -817,6 +859,17 @@ object ReceiverController {
                 }
             }
             if (!session.running) return
+
+            // Digital modes finalise on end-of-stream: soundmodem flush +
+            // current image becomes PARTIAL when no EOI packet arrived.
+            if (session.modeId == SSDV_MODE_ID) {
+                synchronized(session.nativeLock) {
+                    val finishHandle = session.handle
+                    if (finishHandle != 0L && session.running) {
+                        runCatching { SstvNative.finish(finishHandle) }
+                    }
+                }
+            }
 
             if (session.fast) {
                 // The native squelch watches raw input, not decoder position.
@@ -1035,7 +1088,7 @@ object ReceiverController {
             return
         }
 
-        val resolvedModeId = if (status.modeId in 1..20) status.modeId else 0
+        val resolvedModeId = if (status.modeId in 1..21) status.modeId else 0
         val resolvedModeName: String? = when {
             resolvedModeId != 0 -> ModeCatalog.name(resolvedModeId)
             status.modeName.isNotBlank() -> status.modeName
@@ -1114,7 +1167,7 @@ object ReceiverController {
         }
 
         if (completedChanged) {
-            if (fetched != null && status.modeId in 1..20) {
+            if (fetched != null && status.modeId in 1..21) {
                 val modeName = resolvedModeName ?: ModeCatalog.name(status.modeId)
                 val source = when {
                     session.fast -> "FILE"
@@ -1407,7 +1460,7 @@ object ReceiverController {
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun normalizeMode(modeId: Int): Int = if (modeId in 0..20) modeId else 0
+    private fun normalizeMode(modeId: Int): Int = if (modeId in 0..21) modeId else 0
 
     /**
      * Native status/error strings are English diagnostics; the UI shows

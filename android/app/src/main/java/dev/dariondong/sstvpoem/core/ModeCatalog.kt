@@ -41,6 +41,23 @@ object ModeCatalog {
         featured = false,
     )
 
+    /**
+     * Receive-only digital mode: ASRTU-1 (AO-123) 9k6 BPSK / CCSDS + SSDV.
+     * It is not part of `sstv` and is never encodable; the receive mode sheet
+     * lists it in the DIGITAL section, the encode mode sheet does not.
+     */
+    val ssdv: SstvMode = SstvMode(
+        id = 21,
+        name = "SSDV",
+        visCode = 0,
+        width = 320,
+        height = 240,
+        seconds = 0,
+        family = "Digital",
+        blurb = "阿斯图友谊号数字图像：9k6 BPSK / CCSDS，48 kHz 音频、12 kHz IF；仅接收。",
+        featured = false,
+    )
+
     val all: List<SstvMode> = listOf(
         SstvMode(
             id = 1, name = "Scottie S1", visCode = 60, width = 320, height = 256,
@@ -164,25 +181,28 @@ object ModeCatalog {
         ),
     )
 
-    private val byIdMap: Map<Int, SstvMode> = (listOf(auto) + all).associateBy { it.id }
+    private val byIdMap: Map<Int, SstvMode> = (listOf(auto) + all + listOf(ssdv)).associateBy { it.id }
 
     /** Commonly used modes offered first in the mode sheets. */
     val featured: List<SstvMode> = all.filter { it.featured }
 
-    /** All modes including Auto. */
-    val every: List<SstvMode> = listOf(auto) + all
+    /** All receivers, including Auto and the receive-only SSDV mode. */
+    val every: List<SstvMode> = listOf(auto) + all + listOf(ssdv)
 
     /** Returns the mode for [id] (0 = Auto), or null if the id is unknown. */
     fun byId(id: Int): SstvMode? = byIdMap[id]
 
     /**
-     * Display name for [id]: "Auto" for 0, the catalog name for 1..20, and a
+     * Display name for [id]: "Auto" for 0, the catalog name for 1..21, and a
      * neutral "Mode N" fallback for anything else. Never throws.
      */
     fun name(id: Int): String = byIdMap[id]?.name ?: "Mode $id"
 
-    /** True when [id] is one of the 20 encodable modes (Auto cannot be encoded). */
+    /** True when [id] is one of the 20 encodable analog modes (Auto/SSDV cannot be encoded). */
     fun isEncodable(id: Int): Boolean = id in 1..20
+
+    /** True for the receive-only digital SSDV mode. */
+    fun isDigital(id: Int): Boolean = id == ssdv.id
 
     /** Catalog duration in milliseconds, or 0 for Auto/unknown. */
     fun durationMs(id: Int): Long = (byIdMap[id]?.seconds ?: 0).toLong() * 1000L
