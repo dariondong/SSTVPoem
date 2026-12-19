@@ -742,7 +742,7 @@ private fun TelemetryRow(state: ReceiverState, dataActive: Boolean, digital: Boo
     val stateLabel = when (state.phase) {
         RxPhase.IMAGE -> "LIVE"
         RxPhase.COMPLETE -> "DONE"
-        RxPhase.INCOMPLETE -> "PARTIAL"
+        RxPhase.INCOMPLETE -> "PART"
         RxPhase.IDLE -> "—"
     }
     Row(
