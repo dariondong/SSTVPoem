@@ -38,8 +38,8 @@ android {
         applicationId = "dev.dariondong.sstvpoem"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.8.0"
 
         // The Rust core is built by cargo-ndk into src/main/jniLibs/<abi>/.
         ndk {
