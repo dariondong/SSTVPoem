@@ -93,6 +93,21 @@ fun ImageCropDialog(
         return Offset(ox + nx * dw, oy + ny * dh)
     }
 
+    fun setAspect(ratio: Float) {
+        if (source.width <= 0 || source.height <= 0) return
+        val sourceAspect = source.width.toFloat() / source.height.toFloat()
+        val w: Float
+        val h: Float
+        if (sourceAspect > ratio) {
+            w = ratio / sourceAspect
+            h = 1f
+        } else {
+            w = 1f
+            h = sourceAspect / ratio
+        }
+        crop = CropRegion((1f - w) / 2f, (1f - h) / 2f, w, h)
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -243,6 +258,12 @@ fun ImageCropDialog(
                         style = PoemType.tinyCaption,
                     )
                     Spacer(Modifier.weight(1f))
+                    TextAction(text = "1:1", onClick = { setAspect(1f) }, underlined = true)
+                    Spacer(Modifier.width(10.dp))
+                    TextAction(text = "4:3", onClick = { setAspect(4f / 3f) }, underlined = true)
+                    Spacer(Modifier.width(10.dp))
+                    TextAction(text = "3:4", onClick = { setAspect(3f / 4f) }, underlined = true)
+                    Spacer(Modifier.width(10.dp))
                     TextAction(
                         text = "重置",
                         onClick = { crop = CropRegion(0f, 0f, 1f, 1f) },

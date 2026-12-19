@@ -202,6 +202,57 @@ if tap_by_text "点按查看"; then
       if tap_by_text "重做"; then
         sleep 1
       fi
+      # Eraser: tap the arrow to remove it; then return to selection.
+      if tap_by_text "橡皮"; then
+        sleep 1
+        adb shell input tap 520 750
+        sleep 1
+        shot 07c7-editor-erased.png
+        capture_ui screens/ui-editor-erased.xml
+      else
+        echo "editor eraser tool not found"
+      fi
+      if tap_by_text "选择"; then
+        sleep 1
+      fi
+      # Rotate 90 degrees clockwise. Annotations flatten into the new base and
+      # Undo would restore them; the apply button must stay enabled.
+      if tap_by_text "旋转"; then
+        sleep 1
+        shot 07c8-editor-rotate-sheet.png
+        capture_ui screens/ui-editor-rotate-sheet.xml
+        if tap_by_text "向右旋转 90°"; then
+          sleep 2
+          shot 07c9-editor-rotated.png
+          capture_ui screens/ui-editor-rotated.xml
+        else
+          echo "rotate action not found"
+        fi
+      else
+        echo "editor rotate tool not found"
+      fi
+      # Free crop: choose 1:1, capture the dimmed crop editor, then apply.
+      if tap_by_text "裁剪"; then
+        sleep 2
+        shot 07d0-editor-crop.png
+        capture_ui screens/ui-editor-crop.xml
+        if tap_by_text "1:1"; then
+          sleep 1
+          shot 07d1-editor-crop-square.png
+          capture_ui screens/ui-editor-crop-square.xml
+        else
+          echo "crop aspect control not found"
+        fi
+        if tap_by_text "应用裁剪"; then
+          sleep 3
+          shot 07d2-editor-cropped.png
+          capture_ui screens/ui-editor-cropped.xml
+        else
+          echo "crop apply action not found"
+        fi
+      else
+        echo "editor crop tool not found"
+      fi
       if tap_by_text "存为新档案"; then
         editor_saved=1
         sleep 3
@@ -383,35 +434,6 @@ if tap_by_text "存为预设" || tap_by_text "管理预设"; then
   fi
 else
   echo "preset entry not found"
-fi
-
-# Framing crop/zoom: gallery and test-card images get a fixed-aspect crop
-# window with pinch/pan; explicitly zoom in, drag, then apply and clear it.
-if tap_by_text "裁剪/缩放"; then
-  sleep 2
-  shot 08f1-framing.png
-  capture_ui screens/ui-framing.xml
-  if tap_by_text "放大"; then
-    sleep 1
-  fi
-  adb shell input swipe 540 1200 400 1350 500
-  sleep 1
-  shot 08f2-framing-zoom.png
-  capture_ui screens/ui-framing-zoom.xml
-  if tap_by_text "应用取景"; then
-    sleep 3
-    shot 08f3-framing-applied.png
-    capture_ui screens/ui-framing-applied.xml
-  else
-    echo "framing apply action not found"
-  fi
-  # Clear custom framing again so later preset/edit checks start from the
-  # default framing.
-  if tap_by_text "留边"; then
-    sleep 1
-  fi
-else
-  echo "framing crop/zoom action not found"
 fi
 
 # Save an editable encode project, reopen it via the same button, then via

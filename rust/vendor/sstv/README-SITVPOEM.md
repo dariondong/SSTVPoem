@@ -1,6 +1,6 @@
-# Vendored sstv 0.1.2 (SSTVPoem patch)
+# Vendored sstv (SITV Poem patch)
 
-Source: crates.io `sstv` 0.1.2 (MIT, see `LICENSE`), vendored so SSTVPoem can
+Source: crates.io `sstv` 0.1.2 (MIT, see `LICENSE`), vendored so SITV Poem can
 make one small decoder change without waiting for an upstream release.
 
 Changes in `src/decoder/`:
@@ -24,9 +24,19 @@ was acquired without its VIS header: the next image is now cut at its own VIS
 instead of being stitched into the previous image. In manual mode, a damaged or
 unreadable VIS code no longer prevents that cut as long as the preamble/start
 bit survives; automatic mode still requires a valid VIS (it has to identify the
-mode). All other decoding behaviour is unchanged. Covered by SSTVPoem's
-receiver tests (`rust/tests/e2e.rs`, 12 cases, including
-`manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`).
+mode). All other decoding behaviour is unchanged. Covered by SITV Poem's
+receiver tests (`rust/tests/e2e.rs`, 13 cases, including
+`manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable` and
+`martin_m3_and_m4_auto_round_trip`).
 
-The patch is MIT-licensed like the upstream crate. SSTVPoem as a whole is
+The patch is MIT-licensed like the upstream crate. SITV Poem as a whole is
 GPL-3.0-or-later; see the repository LICENSE and licenses.
+
+Mode additions:
+
+- Martin M3 (VIS 36, 320×128, 128 lines of 446.446 ms) and Martin M4
+  (VIS 32, 320×128, 128 lines of 226.798 ms) were added to `Mode`, with the
+  KB4YZ (1999) timings as transcribed by slowrx and the VIS map from the same
+  source. They are appended after the 18 Dayton modes so existing mode ids do
+  not move. They use the existing Martin green-blue-red sequence and need no
+  decoder change beyond the mode table.
