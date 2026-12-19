@@ -295,7 +295,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
   - 接收模式 → 数字 → `SSDV · ASRTU-1`；模式行变为 `SSDV`，底图标题为 `SSDV` / `9K6 BPSK`；没有 VIS 00；编码模式表不出现 SSDV。
   - 选择后向下滚动点 `播放演示信号`，播放内置 100 秒 ASRTU-1 真实录音（2×）。约 30 秒出现 320×240 图像（`9K6 · LIVE`），缺包处显示灰块；演示结束时 `9K6 · PARTIAL`，底部 `保存图像` 成功将图像存入档案（`已保存`，来源 `SSDV · 演示信号`）。
   - 界面使用数字信息条替代 600–2800 Hz SSTV 频谱；统计行为 输入 dBFS / 数字 9K6 / 状态 LIVE·DONE·PART / 已用时间；输入电平显示约 -41 dBFS；未出现假的 SNR/进度百分比。
-  - Rust 端真实录音测试 `asrtu1_ssdv_recording_produces_an_image` 通过：65 个有效 SSDV 包重组出 320×240 JPEG/ARGB；48 kHz 校验通过；C 库在 Android NDK 下成功交叉编译。
+  - Rust 端真实录音测试 `asrtu1_ssdv_recording_produces_an_image` 通过：66 帧、54 个有效 SSDV 包重组出 320×240 JPEG/ARGB；48 kHz 校验通过；C 库在 Android NDK 下成功交叉编译。
   - 其它回归：原有 20 种模拟模式、画布编辑器、录音继承、图库、编码预设、WAV 保存/分享、关于页更新检查通过；无崩溃。
 - SITV Poem 品牌 / 统一画布 / Martin M3/M4（v0.10.0 候选包）：
   - 品牌：masthead `SITV POEM`、关于页 `SITV POEM / SLOW IMAGE · 接收与编码`、通知 `正在守听 SITV`、内置测试卡（`SITV POEM / CQ CQ CQ DE SITVPOEM / 慢图像 / SLOW IMAGE`）与演示 WAV 全部换新；测试卡解码、档案详情、录音导出目录 `Download/SITVPoem` 与 `Pictures/SITVPoem` 均正常。
