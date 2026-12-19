@@ -2,9 +2,12 @@
 
 ## Artifact
 
-- Release workflow: `.github/workflows/android.yml`.
+- Release workflow: `.github/workflows/android.yml`. Release asset filenames and
+  the CI artifact keep the historical `SSTVPoem-` prefix so existing in-app
+  updaters can still discover releases; the app/product name is **SITV Poem**.
 - Pushing a tag `vX.Y.Z` builds the Rust core + Android release APKs, signs
-  them, uploads the `SSTVPoem-apk` artifact and creates a GitHub Release with:
+  them, uploads the `SSTVPoem-apk` artifact and creates a **SITV Poem** GitHub
+  Release with:
   - `SSTVPoem-vX.Y.Z-arm64-v8a.apk` (+ `.sha256`)
   - `SSTVPoem-vX.Y.Z-armeabi-v7a.apk` (+ `.sha256`)
   - `SSTVPoem-vX.Y.Z-x86_64.apk` (+ `.sha256`)
@@ -56,15 +59,15 @@ fork builds as updates to the official app.
 1. `cd rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release`.
 2. Push commits to `main`; wait for `Android CI` to be green.
 3. Run `Emulator smoke` and inspect the screenshots artifact; it exercises
-   manual mid-image and final saves, the standard canvas editor (text sheet,
-   selected-object box/drag, base zoom, arrow/brush, undo/redo, save as new
-   item), recording export to `Download/SITVPoem`, range-clip selection and
-   decode, recordings fast decode + 2× replay, a post-mic recordings-list
-   check, encoder preset save/load, editable encode records (reopen the same
-   document and a saved record, also after restarting), direct WAV save to
-   `Download/SITVPoem` plus share, and the About auto-update check. The system
-   DocumentsUI picker for importing a local WAV is not auto-clicked (drive it
-   once by hand when validating a release).
+   manual mid-image and final saves, the unified canvas editor (inline text,
+   selected-object scale/move, base zoom, arrow/brush, undo/redo, eraser, 90°
+   rotate, 1:1 free crop, save as new item), recording export to
+   `Download/SITVPoem`, range-clip selection and decode, recordings fast decode
+   + 2× replay, a post-mic recordings-list check, encoder preset save/load,
+   editable encode records (reopen the same document and a saved record, also
+   after restarting), direct WAV save to `Download/SITVPoem` plus share, and the
+   About auto-update check. The system DocumentsUI picker for importing a local
+   WAV is not auto-clicked (drive it once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
    README if needed, and commit.
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.

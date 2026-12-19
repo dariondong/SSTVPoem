@@ -1559,11 +1559,13 @@ private fun textSelection(layer: TextLayer, w: Int, h: Int, typeface: Typeface):
         val dy = py - cy
         return Offset(cx + dx * c - dy * s, cy + dx * s + dy * c)
     }
+    // Clockwise order around the box, so the selection outline can be drawn
+    // as four perimeter edges (TL, TR, BR, BL) without crossing diagonals.
     val blockCorners = listOf(
         rotate(block.x, block.y),
         rotate(block.x + block.blockW, block.y),
-        rotate(block.x, block.y + block.blockH),
         rotate(block.x + block.blockW, block.y + block.blockH),
+        rotate(block.x, block.y + block.blockH),
     )
     val handleOffset = max(22f, block.paint.textSize * 0.85f)
     val handle = rotate(cx, block.y - handleOffset)

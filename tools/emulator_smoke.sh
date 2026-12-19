@@ -165,6 +165,11 @@ if tap_by_text "点按查看"; then
       sleep 1
       shot 07c2-editor-moved.png
       capture_ui screens/ui-editor-moved.xml
+      # Drag the circular rotate handle above the selected text ~45° clockwise.
+      adb shell input swipe 379 660 537 726 600
+      sleep 2
+      shot 07c2b-editor-text-rotated.png
+      capture_ui screens/ui-editor-text-rotated.xml
       # Zoom the base image with the explicit zoom control.
       if tap_by_text "+"; then
         sleep 1
@@ -177,7 +182,7 @@ if tap_by_text "点按查看"; then
       # Draw an arrow and a brush stroke.
       if tap_by_text "箭头"; then
         sleep 1
-        adb shell input swipe 280 800 760 700 500
+        adb shell input swipe 250 1200 750 1120 500
         sleep 2
         shot 07c4-editor-arrow.png
         capture_ui screens/ui-editor-arrow.xml
@@ -205,7 +210,7 @@ if tap_by_text "点按查看"; then
       # Eraser: tap the arrow to remove it; then return to selection.
       if tap_by_text "橡皮"; then
         sleep 1
-        adb shell input tap 520 750
+        adb shell input tap 500 1160
         sleep 1
         shot 07c7-editor-erased.png
         capture_ui screens/ui-editor-erased.xml

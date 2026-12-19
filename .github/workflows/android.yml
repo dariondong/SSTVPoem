@@ -141,7 +141,7 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "suffix=${SUFFIX}" >> "$GITHUB_OUTPUT"
-          echo "Building SSTVPoem v${VERSION} (ABI-split APKs + universal${SUFFIX})"
+          echo "Building SITV Poem v${VERSION} (ABI-split APKs + universal${SUFFIX})"
 
       - name: Build release APK
         working-directory: android
@@ -185,6 +185,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          name: SSTVPoem ${{ github.ref_name }}
+          name: SITV Poem ${{ github.ref_name }}
           generate_release_notes: true
           token: ${{ secrets.GITHUB_TOKEN }}
