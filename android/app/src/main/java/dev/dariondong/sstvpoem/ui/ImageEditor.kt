@@ -15,8 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +99,8 @@ data class TextLayer(
     val x: Float,          // normalised centre
     val y: Float,
     val plate: Boolean,
+    /** Clockwise text rotation in degrees around the text block centre. */
+    val rotation: Float = 0f,
 ) : EditLayer
 
 data class ArrowLayer(
@@ -374,6 +374,17 @@ fun ImageEditorScreen(
         val layer = layersState.value.firstOrNull { it.id == selectedIdState.value } ?: return emptyList()
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return emptyList()
+        if (layer is TextLayer) {
+            val selection = textSelection(layer, previewSource.width, previewSource.height, typeface) ?: return emptyList()
+            val points = ArrayList<Pair<EditHandle, Offset>>()
+            selection.corners.forEachIndexed { index, point ->
+                points += EditHandle.Corner(index) to point
+            }
+            points += EditHandle.Rotate to selection.rotationHandle
+            return points.map { (handle, point) ->
+                handle to normToScreen(point, cs, zoomState.value, panState.value)
+            }
+        }
         val bounds = layerBoundsNorm(layer, previewSource.width, previewSource.height, typeface) ?: return emptyList()
         return handlesFor(layer, bounds).map { (handle, point) ->
             handle to normToScreen(point, cs, zoomState.value, panState.value)
@@ -666,6 +677,25 @@ fun ImageEditorScreen(
                     (pos - startScreen).getDistance() <= handleHitPx
                 }
                 if (hitHandle != null) {
+                    if (hitHandle.first == EditHandle.Rotate && selectedLayer is TextLayer) {
+                        val selection = textSelection(selectedLayer, previewSource.width, previewSource.height, typeface)
+                        if (selection != null) {
+                            val centerScreen = normToScreen(selection.center, cs, zoomState.value, panState.value)
+                            val startAngle = Math.toDegrees(
+                                atan2(
+                                    (startScreen.y - centerScreen.y).toDouble(),
+                                    (startScreen.x - centerScreen.x).toDouble(),
+                                ),
+                            ).toFloat()
+                            return RotateDrag(
+                                id = selectedLayer.id,
+                                base = layersState.value,
+                                center = selection.center,
+                                startAngle = startAngle,
+                                baseRotation = selectedLayer.rotation,
+                            )
+                        }
+                    }
                     return ResizeDrag(selectedLayer.id, hitHandle.first, layersState.value)
                 }
             }
@@ -720,6 +750,19 @@ fun ImageEditorScreen(
                 }
             }
             is EraseDrag -> eraseAt(norm, session)
+            is RotateDrag -> {
+                val centerScreen = normToScreen(session.center, cs, zoomState.value, panState.value)
+                val angle = Math.toDegrees(
+                    atan2(
+                        (screen.y - centerScreen.y).toDouble(),
+                        (screen.x - centerScreen.x).toDouble(),
+                    ),
+                ).toFloat()
+                val degrees = ((session.baseRotation + angle - session.startAngle) % 360f + 360f) % 360f
+                layersState.value = session.base.map {
+                    if (it.id == session.id && it is TextLayer) it.copy(rotation = degrees) else it
+                }
+            }
             is DrawDrag -> {
                 val current = draftState.value ?: return
                 draftState.value = when (current) {
@@ -749,6 +792,13 @@ fun ImageEditorScreen(
                 }
             }
             is ResizeDrag -> {
+                if (layersState.value != session.base) {
+                    pushHistory(EditorSnapshot(baseState.value, session.base))
+                    val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
+                    if (sel != null) syncDefaults(sel)
+                }
+            }
+            is RotateDrag -> {
                 if (layersState.value != session.base) {
                     pushHistory(EditorSnapshot(baseState.value, session.base))
                     val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
@@ -933,6 +983,7 @@ fun ImageEditorScreen(
                                                 is DrawDrag -> draftState.value = null
                                                 is MoveDrag -> layersState.value = active.base
                                                 is ResizeDrag -> layersState.value = active.base
+                                                is RotateDrag -> layersState.value = active.base
                                                 is EraseDrag -> {
                                                     layersState.value = active.originalLayers
                                                     if (active.historyPushed) {
@@ -1012,25 +1063,66 @@ fun ImageEditorScreen(
                             dstSize = IntSize(disp.width.roundToInt(), disp.height.roundToInt()),
                             filterQuality = FilterQuality.Medium,
                         )
-                        if (selected != null && focusedSelectedBounds != null) {
-                            val tl = normToScreen(Offset(focusedSelectedBounds.left, focusedSelectedBounds.top), cs, zoomState.value, panState.value)
-                            val br = normToScreen(Offset(focusedSelectedBounds.right, focusedSelectedBounds.bottom), cs, zoomState.value, panState.value)
-                            drawRect(
-                                color = Signal,
-                                topLeft = tl,
-                                size = Size((br.x - tl.x).coerceAtLeast(1f), (br.y - tl.y).coerceAtLeast(1f)),
-                                style = Stroke(width = 1.5.dp.toPx()),
-                            )
-                            handlesFor(selected, focusedSelectedBounds).forEach { (_, point) ->
-                                val sp = normToScreen(point, cs, zoomState.value, panState.value)
-                                val half = 6.dp.toPx()
-                                drawRect(Paper, topLeft = Offset(sp.x - half, sp.y - half), size = Size(half * 2, half * 2))
+                        if (selected != null) {
+                            val handles = currentHandlesScreen()
+                            var outlined = false
+                            if (selected is TextLayer) {
+                                val selection = textSelection(selected, previewSource.width, previewSource.height, typeface)
+                                if (selection != null) {
+                                    val pts = selection.corners.map {
+                                        normToScreen(it, cs, zoomState.value, panState.value)
+                                    }
+                                    for (i in 0 until 4) {
+                                        drawLine(
+                                            Signal,
+                                            pts[i],
+                                            pts[(i + 1) % 4],
+                                            strokeWidth = 1.5.dp.toPx(),
+                                        )
+                                    }
+                                    val rotationScreen = handles.firstOrNull { it.first == EditHandle.Rotate }?.second
+                                    if (rotationScreen != null) {
+                                        val topMid = Offset(
+                                            (pts[0].x + pts[1].x) / 2f,
+                                            (pts[0].y + pts[1].y) / 2f,
+                                        )
+                                        drawLine(
+                                            Signal.copy(alpha = 0.55f),
+                                            topMid,
+                                            rotationScreen,
+                                            strokeWidth = 1.dp.toPx(),
+                                        )
+                                    }
+                                    outlined = true
+                                }
+                            } else if (focusedSelectedBounds != null) {
+                                val tl = normToScreen(Offset(focusedSelectedBounds.left, focusedSelectedBounds.top), cs, zoomState.value, panState.value)
+                                val br = normToScreen(Offset(focusedSelectedBounds.right, focusedSelectedBounds.bottom), cs, zoomState.value, panState.value)
                                 drawRect(
-                                    Signal,
-                                    topLeft = Offset(sp.x - half, sp.y - half),
-                                    size = Size(half * 2, half * 2),
-                                    style = Stroke(width = 2.dp.toPx()),
+                                    color = Signal,
+                                    topLeft = tl,
+                                    size = Size((br.x - tl.x).coerceAtLeast(1f), (br.y - tl.y).coerceAtLeast(1f)),
+                                    style = Stroke(width = 1.5.dp.toPx()),
                                 )
+                                outlined = true
+                            }
+                            if (outlined) {
+                                handles.forEach { (handle, sp) ->
+                                    if (handle == EditHandle.Rotate) {
+                                        val radius = 7.dp.toPx()
+                                        drawCircle(Paper, radius, sp)
+                                        drawCircle(Signal, radius, sp, style = Stroke(width = 2.dp.toPx()))
+                                    } else {
+                                        val half = 6.dp.toPx()
+                                        drawRect(Paper, topLeft = Offset(sp.x - half, sp.y - half), size = Size(half * 2, half * 2))
+                                        drawRect(
+                                            Signal,
+                                            topLeft = Offset(sp.x - half, sp.y - half),
+                                            size = Size(half * 2, half * 2),
+                                            style = Stroke(width = 2.dp.toPx()),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1108,54 +1200,61 @@ fun ImageEditorScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Move,
                         label = "选择",
                         active = tool == EditorTool.MOVE,
                         onClick = { chooseTool(EditorTool.MOVE) },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Brush,
                         label = "涂鸦",
                         active = tool == EditorTool.BRUSH,
                         onClick = { chooseTool(EditorTool.BRUSH) },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Text,
                         label = "文字",
                         active = false,
                         onClick = { openAddText() },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.ArrowRight,
                         label = "箭头",
                         active = tool == EditorTool.ARROW,
                         onClick = { chooseTool(EditorTool.ARROW) },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Square,
                         label = "方框",
                         active = tool == EditorTool.RECT,
                         onClick = { chooseTool(EditorTool.RECT) },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Eraser,
                         label = "橡皮",
                         active = tool == EditorTool.ERASE,
                         onClick = { chooseTool(EditorTool.ERASE) },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Crop,
                         label = "裁剪",
                         active = false,
                         onClick = { openCrop() },
                     )
                     EditorToolButton(
+                        modifier = Modifier.weight(1f),
                         glyph = PixelGlyph.Rotate,
                         label = "旋转",
                         active = false,
@@ -1409,10 +1508,10 @@ private fun EditorToolButton(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
-            .width(56.dp)
+        modifier = modifier
             .clickable(onClick = onClick)
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1438,6 +1537,41 @@ private sealed interface EditHandle {
     data class Corner(val index: Int) : EditHandle
     data object ArrowStart : EditHandle
     data object ArrowEnd : EditHandle
+    data object Rotate : EditHandle
+}
+
+private data class TextSelection(
+    val corners: List<Offset>,
+    val center: Offset,
+    val rotationHandle: Offset,
+)
+
+private fun textSelection(layer: TextLayer, w: Int, h: Int, typeface: Typeface): TextSelection? {
+    if (w <= 0 || h <= 0) return null
+    val block = layoutText(layer, w.toFloat(), h.toFloat(), typeface) ?: return null
+    val cx = block.x + block.blockW / 2f
+    val cy = block.y + block.blockH / 2f
+    val rad = Math.toRadians(layer.rotation.toDouble())
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    fun rotate(px: Float, py: Float): Offset {
+        val dx = px - cx
+        val dy = py - cy
+        return Offset(cx + dx * c - dy * s, cy + dx * s + dy * c)
+    }
+    val blockCorners = listOf(
+        rotate(block.x, block.y),
+        rotate(block.x + block.blockW, block.y),
+        rotate(block.x, block.y + block.blockH),
+        rotate(block.x + block.blockW, block.y + block.blockH),
+    )
+    val handleOffset = max(22f, block.paint.textSize * 0.85f)
+    val handle = rotate(cx, block.y - handleOffset)
+    return TextSelection(
+        corners = blockCorners.map { Offset(it.x / w, it.y / h) },
+        center = Offset(cx / w, cy / h),
+        rotationHandle = Offset(handle.x / w, handle.y / h),
+    )
 }
 
 private data class NormalBounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
@@ -1449,6 +1583,13 @@ private data class MoveDrag(val id: Long, val base: List<EditLayer>, val start: 
 private data class PanDrag(val startScreen: Offset, val basePan: Offset) : CanvasDrag
 private data class ResizeDrag(val id: Long, val handle: EditHandle, val base: List<EditLayer>) : CanvasDrag
 private data class DrawDrag(val tool: EditorTool) : CanvasDrag
+private data class RotateDrag(
+    val id: Long,
+    val base: List<EditLayer>,
+    val center: Offset,
+    val startAngle: Float,
+    val baseRotation: Float,
+) : CanvasDrag
 private class EraseDrag(val originalLayers: List<EditLayer>) : CanvasDrag {
     var historyPushed: Boolean = false
 }
@@ -1502,17 +1643,14 @@ private fun resizeLayer(
     return when (base) {
         is TextLayer -> {
             if (handle !is EditHandle.Corner) return base
-            val bounds = layerBoundsNorm(base, w, h, typeface) ?: return base
-            val center = Offset(base.x * w, base.y * h)
-            val corner = when (handle.index) {
-                0 -> Offset(bounds.left * w, bounds.top * h)
-                1 -> Offset(bounds.right * w, bounds.top * h)
-                2 -> Offset(bounds.left * w, bounds.bottom * h)
-                else -> Offset(bounds.right * w, bounds.bottom * h)
-            }
-            val oldDistance = (corner - center).getDistance()
+            val selection = textSelection(base, w, h, typeface) ?: return base
+            val block = layoutText(base, w.toFloat(), h.toFloat(), typeface) ?: return base
+            val cx = block.x + block.blockW / 2f
+            val cy = block.y + block.blockH / 2f
+            val corner = selection.corners.getOrNull(handle.index) ?: return base
+            val oldDistance = Offset(corner.x * w - cx, corner.y * h - cy).getDistance()
             if (oldDistance <= 1f) return base
-            val newDistance = (Offset(tx * w, ty * h) - center).getDistance()
+            val newDistance = Offset(tx * w - cx, ty * h - cy).getDistance()
             base.copy(size = (base.size * (newDistance / oldDistance)).coerceIn(0.03f, 0.30f))
         }
         is ArrowLayer -> when (handle) {
@@ -1708,6 +1846,13 @@ private fun layoutText(layer: TextLayer, w: Float, h: Float, typeface: Typeface)
 
 private fun drawTextLayer(canvas: Canvas, layer: TextLayer, w: Float, h: Float, typeface: Typeface) {
     val block = layoutText(layer, w, h, typeface) ?: return
+    val centerX = block.x + block.blockW / 2f
+    val centerY = block.y + block.blockH / 2f
+    val rotated = layer.rotation % 360f != 0f
+    if (rotated) {
+        canvas.save()
+        canvas.rotate(layer.rotation, centerX, centerY)
+    }
     if (layer.plate) {
         val platePaint = Paint().apply {
             color = plateArgb(layer.color)
@@ -1727,6 +1872,7 @@ private fun drawTextLayer(canvas: Canvas, layer: TextLayer, w: Float, h: Float, 
         val baseline = block.y + block.padY - block.fm.ascent + index * block.lineHeight
         canvas.drawText(block.lines[index], block.x + block.padX, baseline, block.paint)
     }
+    if (rotated) canvas.restore()
 }
 
 private fun shapePaint(color: CaptionColor, strokePx: Float, round: Boolean = false): Paint =
@@ -1878,9 +2024,16 @@ private fun hitTestLayer(
         when (layer) {
             is TextLayer -> {
                 val block = layoutText(layer, w.toFloat(), h.toFloat(), typeface) ?: continue
+                val cx = block.x + block.blockW / 2f
+                val cy = block.y + block.blockH / 2f
+                val rad = Math.toRadians(-layer.rotation.toDouble())
+                val dx = x - cx
+                val dy = y - cy
+                val lx = cx + dx * cos(rad).toFloat() - dy * sin(rad).toFloat()
+                val ly = cy + dx * sin(rad).toFloat() + dy * cos(rad).toFloat()
                 val rect = RectF(block.x, block.y, block.x + block.blockW, block.y + block.blockH)
                 rect.inset(-tol * 0.25f, -tol * 0.25f)
-                if (rect.contains(x, y)) return layer
+                if (rect.contains(lx, ly)) return layer
             }
             is ArrowLayer -> {
                 val strokePx = layer.stroke * minDim

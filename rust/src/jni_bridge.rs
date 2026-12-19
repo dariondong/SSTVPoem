@@ -72,7 +72,7 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_destroyRecei
     });
 }
 
-/// `setMode(handle: Long, modeId: Int)` — 0 = Auto, 1..=18 manual. Clears the
+/// `setMode(handle: Long, modeId: Int)` — 0 = Auto, 1..=20 manual. Clears the
 /// image and queued audio and restarts the decoder; keeps listening.
 #[no_mangle]
 pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_setMode<'local>(

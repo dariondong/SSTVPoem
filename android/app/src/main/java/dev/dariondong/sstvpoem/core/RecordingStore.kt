@@ -16,7 +16,7 @@ data class RecordingItem(
     val sizeBytes: Long,
     val sampleRate: Int,
     val source: String,
-    /** Receive mode used by the session: 0 = Auto/VIS, 1..18 = a fixed mode. */
+    /** Receive mode used by the session: 0 = Auto/VIS, 1..20 = a fixed mode. */
     val modeId: Int = 0,
 )
 
@@ -92,16 +92,16 @@ object RecordingStore {
     fun setMode(context: Context, fileName: String, modeId: Int) {
         val file = File(directory(context.applicationContext), fileName)
         if (!file.isFile) return
-        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 18).toString()) }
+        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 20).toString()) }
         refresh(context)
     }
 
     internal fun writeMode(file: File, modeId: Int) {
-        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 18).toString()) }
+        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 20).toString()) }
     }
 
     private fun readMode(wav: File): Int =
-        runCatching { modeFile(wav).readText().trim().toInt() }.getOrDefault(0).coerceIn(0, 18)
+        runCatching { modeFile(wav).readText().trim().toInt() }.getOrDefault(0).coerceIn(0, 20)
 
     private fun modeFile(wav: File): File = File(wav.parentFile, "${wav.name}.mode")
 

@@ -27,17 +27,28 @@ const fn sequence(scan: Duration) -> [Step; 8] {
 const MARTIN_1_SEQUENCE: [Step; 8] = sequence(us!(146_432));
 const MARTIN_2_SEQUENCE: [Step; 8] = sequence(us!(73_216));
 
-const fn layout(sequences: &'static [&'static [Step]]) -> Layout {
+const fn layout_with_height(
+    sequences: &'static [&'static [Step]],
+    height: usize,
+) -> Layout {
     Layout {
         width: 320,
-        height: 256,
+        height,
         sequences,
         lines_per_sequence: 1,
         color: ColorMode::Rgb,
     }
 }
 
+const fn layout(sequences: &'static [&'static [Step]]) -> Layout {
+    layout_with_height(sequences, 256)
+}
+
 /// 256 lines of 446.446ms each: a 114 second transmission.
 pub const MARTIN_1: Layout = layout(&[&MARTIN_1_SEQUENCE]);
 /// 256 lines of 226.798ms each: a 58 second transmission.
 pub const MARTIN_2: Layout = layout(&[&MARTIN_2_SEQUENCE]);
+/// 128 lines of 446.446ms each: a 57 second transmission.
+pub const MARTIN_3: Layout = layout_with_height(&[&MARTIN_1_SEQUENCE], 128);
+/// 128 lines of 226.798ms each: a 29 second transmission.
+pub const MARTIN_4: Layout = layout_with_height(&[&MARTIN_2_SEQUENCE], 128);

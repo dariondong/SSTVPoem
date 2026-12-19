@@ -213,7 +213,7 @@ object ReceiverController {
     /**
      * Replays a saved receive recording through the same receiver pipeline at
      * 2× real time so it can be decoded again. Stops RX/TX/demo/replay first.
-     * [modeId] is 0 for Auto/VIS or a fixed 1..18 mode for weak-VIS/satellite
+     * [modeId] is 0 for Auto/VIS or a fixed 1..20 mode for weak-VIS/satellite
      * audio (the decoder then locks onto line sync instead of a VIS header).
      * Replay itself is not recorded again.
      */
@@ -226,7 +226,7 @@ object ReceiverController {
      * the decoder can consume it, with no 2×/real-time pacing and no audio
      * output. The same pipeline, telemetry, completion, manual save and optional
      * auto-save apply; the image source is recorded as `FILE`. Fast decode is
-     * never recorded again. [modeId] is 0 for Auto/VIS or a fixed 1..18 mode,
+     * never recorded again. [modeId] is 0 for Auto/VIS or a fixed 1..20 mode,
      * which also lets a WAV without a usable VIS header decode by line sync.
      */
     fun startFastDecode(context: Context, audioFile: File, modeId: Int = 0) {
@@ -1035,7 +1035,7 @@ object ReceiverController {
             return
         }
 
-        val resolvedModeId = if (status.modeId in 1..18) status.modeId else 0
+        val resolvedModeId = if (status.modeId in 1..20) status.modeId else 0
         val resolvedModeName: String? = when {
             resolvedModeId != 0 -> ModeCatalog.name(resolvedModeId)
             status.modeName.isNotBlank() -> status.modeName
@@ -1114,7 +1114,7 @@ object ReceiverController {
         }
 
         if (completedChanged) {
-            if (fetched != null && status.modeId in 1..18) {
+            if (fetched != null && status.modeId in 1..20) {
                 val modeName = resolvedModeName ?: ModeCatalog.name(status.modeId)
                 val source = when {
                     session.fast -> "FILE"
@@ -1407,7 +1407,7 @@ object ReceiverController {
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun normalizeMode(modeId: Int): Int = if (modeId in 0..18) modeId else 0
+    private fun normalizeMode(modeId: Int): Int = if (modeId in 0..20) modeId else 0
 
     /**
      * Native status/error strings are English diagnostics; the UI shows

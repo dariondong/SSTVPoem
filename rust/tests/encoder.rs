@@ -154,9 +154,9 @@ fn encoder_rejects_invalid_input_without_panicking() {
     let (width, height) = (320, 240);
     let pixels = pattern(width, height);
 
-    // Auto (0) is receive-only; ids outside 1..=18 are invalid.
+    // Auto (0) is receive-only; ids outside 1..=20 are invalid.
     assert!(Encoder::new(0, 320, 240, &pixels, RATE).is_err());
-    assert!(Encoder::new(19, 320, 240, &pixels, RATE).is_err());
+    assert!(Encoder::new(21, 320, 240, &pixels, RATE).is_err());
     assert!(Encoder::new(-1, 320, 240, &pixels, RATE).is_err());
     // Dimensions must match the mode exactly; 0/negative are invalid.
     assert!(Encoder::new(6, 320, 256, &pixels, RATE).is_err());

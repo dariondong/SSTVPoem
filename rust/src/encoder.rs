@@ -31,7 +31,7 @@ use sstv::{Encoder as CoreEncoder, RgbPixel, Synthesizer, Tone};
 use crate::mode::transmit_mode_from_id;
 use crate::telemetry::sample_rate_supported;
 
-/// A streaming encoder for one image and one transmit mode (ids 1..=18).
+/// A streaming encoder for one image and one transmit mode (ids 1..=20).
 pub struct Encoder {
     mode_id: i32,
     width: u32,

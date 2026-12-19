@@ -190,7 +190,7 @@ pub struct Receiver {
 }
 
 impl Receiver {
-    /// Create a receiver for `sample_rate` and mode id `0..=18` (0 = Auto/VIS).
+    /// Create a receiver for `sample_rate` and mode id `0..=20` (0 = Auto/VIS).
     ///
     /// The decoder thread is started immediately; `feed` may be called before
     /// the first status poll.
@@ -324,7 +324,7 @@ impl Receiver {
         self.shared.queue_cv.notify_all();
     }
 
-    /// Change the receiver mode (`0` = Auto/VIS, `1..=18` manual) while
+    /// Change the receiver mode (`0` = Auto/VIS, `1..=20` manual) while
     /// keeping the receiver listening.
     ///
     /// Clears the image, drops queued audio, clears the error and restarts the
@@ -809,7 +809,7 @@ mod tests {
         assert_eq!(value["error"], "");
         let mut out = vec![0i32; 16];
         assert_eq!(receiver.image(&mut out), ImageCopy::None);
-        assert!(!receiver.set_mode(19));
+        assert!(!receiver.set_mode(21));
         let value: serde_json::Value =
             serde_json::from_str(&receiver.status_json()).expect("status is JSON");
         assert_eq!(value["modeName"], "PD-120");
@@ -819,7 +819,7 @@ mod tests {
 
     #[test]
     fn new_rejects_bad_modes_and_rates() {
-        assert!(Receiver::new(48_000, 19).is_err());
+        assert!(Receiver::new(48_000, 21).is_err());
         assert!(Receiver::new(48_000, -1).is_err());
         assert!(Receiver::new(0, 0).is_err());
         assert!(Receiver::new(1_000, 0).is_err());

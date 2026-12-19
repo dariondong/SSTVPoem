@@ -140,7 +140,7 @@ object SettingsStore {
         _settings.value = next
     }
 
-    private fun encodeModeOrDefault(modeId: Int): Int = if (modeId in 1..18) modeId else 6
+    private fun encodeModeOrDefault(modeId: Int): Int = if (modeId in 1..20) modeId else 6
 
     private fun sanitizePresets(presets: List<EncodePreset>, app: android.content.Context): List<EncodePreset> {
         val out = ArrayList<EncodePreset>()

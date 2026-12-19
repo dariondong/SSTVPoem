@@ -145,6 +145,38 @@ fn assert_similar(expected: &[i32], actual: &[i32], limit: f64) {
 }
 
 #[test]
+fn martin_m3_and_m4_auto_round_trip() {
+    for (mode_id, mode_name) in [(19, "Martin M3"), (20, "Martin M4")] {
+        let (width, height) = (320, 128);
+        let pixels = test_image(width, height);
+        let (samples, info) = encode_image(mode_id, width, height, &pixels);
+        assert_eq!(info["modeId"], mode_id);
+        assert_eq!(info["width"], 320);
+        assert_eq!(info["height"], 128);
+        let receiver = Receiver::new(RATE, 0).expect("auto receiver");
+        feed_all(&receiver, &samples);
+        feed_tail(&receiver);
+        let done = wait_for(&receiver, Duration::from_secs(40), mode_name, |value| {
+            matches!(
+                value["phase"].as_str(),
+                Some("complete") | Some("incomplete")
+            )
+        });
+        assert_eq!(done["phase"].as_str(), Some("complete"), "status: {done}");
+        assert_eq!(done["auto"], true);
+        assert_eq!(done["modeId"], mode_id);
+        assert_eq!(done["modeName"], mode_name);
+        assert_eq!(done["width"], 320);
+        assert_eq!(done["height"], 128);
+        assert_eq!(done["rows"], 128);
+        assert_eq!(done["totalRows"], 128);
+        assert_eq!(done["lastComplete"], true);
+        assert_eq!(done["error"], "");
+        receiver.shutdown();
+    }
+}
+
+#[test]
 fn robot36_auto_round_trip() {
     let (width, height) = (320, 240);
     let pixels = test_image(width, height);
@@ -386,7 +418,7 @@ fn set_mode_clears_image_and_restarts_decoder() {
     assert!(partial_rows < 240);
 
     // An invalid mode is rejected, records an error and leaves the image.
-    assert!(!receiver.set_mode(19));
+    assert!(!receiver.set_mode(21));
     let after_invalid = status(&receiver);
     assert!(
         !after_invalid["error"].as_str().unwrap_or("").is_empty(),

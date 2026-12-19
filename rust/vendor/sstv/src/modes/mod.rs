@@ -67,6 +67,10 @@ pub enum Mode {
     Martin1,
     /// A 320x256 colour image in a 58 second transmission.
     Martin2,
+    /// A 320x128 colour image in a 57 second transmission (Martin M3).
+    Martin3,
+    /// A 320x128 colour image in a 29 second transmission (Martin M4).
+    Martin4,
     /// A 320x240 colour image in a 36 second transmission.
     Robot36,
     /// A 320x240 colour image in a 72 second transmission.
@@ -100,7 +104,7 @@ pub enum Mode {
 
 impl Mode {
     /// Every transmission mode, in the paper's order. Excludes [`Auto`](Mode::Auto).
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Scottie1,
         Self::Scottie2,
         Self::ScottieDx,
@@ -119,6 +123,8 @@ impl Mode {
         Self::Pd180,
         Self::Pd240,
         Self::Pd290,
+        Self::Martin3,
+        Self::Martin4,
     ];
 
     /// The mode's 7-bit VIS code, identifying it to a receiving system.
@@ -131,6 +137,8 @@ impl Mode {
             Self::ScottieDx => 76,
             Self::Martin1 => 44,
             Self::Martin2 => 40,
+            Self::Martin3 => 36,
+            Self::Martin4 => 32,
             Self::Robot36 => 8,
             Self::Robot72 => 12,
             Self::WrasseSc2180 => 55,
@@ -156,6 +164,8 @@ impl Mode {
             76 => Some(Self::ScottieDx),
             44 => Some(Self::Martin1),
             40 => Some(Self::Martin2),
+            36 => Some(Self::Martin3),
+            32 => Some(Self::Martin4),
             8 => Some(Self::Robot36),
             12 => Some(Self::Robot72),
             55 => Some(Self::WrasseSc2180),
@@ -183,6 +193,8 @@ impl Mode {
             Self::ScottieDx => scottie::SCOTTIE_DX,
             Self::Martin1 => martin::MARTIN_1,
             Self::Martin2 => martin::MARTIN_2,
+            Self::Martin3 => martin::MARTIN_3,
+            Self::Martin4 => martin::MARTIN_4,
             Self::Robot36 => robot::ROBOT_36,
             Self::Robot72 => robot::ROBOT_72,
             Self::WrasseSc2180 => wrasse::WRASSE_SC2_180,
@@ -334,6 +346,8 @@ mod tests {
             (Mode::ScottieDx, 268.9),
             (Mode::Martin1, 114.3),
             (Mode::Martin2, 58.06),
+            (Mode::Martin3, 57.15),
+            (Mode::Martin4, 29.03),
             (Mode::Robot36, 36.0),
             (Mode::Robot72, 72.0),
             (Mode::WrasseSc2180, 182.0),

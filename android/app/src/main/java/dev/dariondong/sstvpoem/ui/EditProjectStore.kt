@@ -160,6 +160,7 @@ object EditProjectStore {
                     .put("x", layer.x.toDouble())
                     .put("y", layer.y.toDouble())
                     .put("plate", layer.plate)
+                    .put("rotation", layer.rotation.toDouble())
                 is ArrowLayer -> obj
                     .put("type", "arrow")
                     .put("stroke", layer.stroke.toDouble())
@@ -204,6 +205,7 @@ object EditProjectStore {
                     x = obj.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f),
                     y = obj.optDouble("y", 0.5).toFloat().coerceIn(0f, 1f),
                     plate = obj.optBoolean("plate", true),
+                    rotation = obj.optDouble("rotation", 0.0).toFloat(),
                 )
                 "arrow" -> ArrowLayer(
                     id, name, color,

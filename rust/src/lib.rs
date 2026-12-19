@@ -15,7 +15,7 @@
 //!   `dev.dariondong.sstvpoem.core.SstvNative`. No panic crosses FFI.
 //!
 //! The JNI/JSON contract lives in `docs/ARCHITECTURE.md`; mode ids are the
-//! table there (0 = Auto, 1..=18 = `sstv::Mode::ALL`).
+//! table there (0 = Auto, 1..=20 = `sstv::Mode::ALL`).
 //!
 //! Only the standard library, `jni`, `rustfft`, `serde_json` and `sstv` are
 //! compiled for Android. The `host-tools` feature (the `demo_wav` example)

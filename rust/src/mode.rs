@@ -1,17 +1,17 @@
 //! Mode ids shared with the Android side.
 //!
 //! The ids are the ones in `docs/ARCHITECTURE.md`: 0 is Auto (VIS detection),
-//! and 1..=18 map 1:1 to [`sstv::Mode::ALL`] in the paper's order.
+//! and 1..=20 map 1:1 to [`sstv::Mode::ALL`] (the 18 Dayton modes plus Martin M3/M4).
 
 use sstv::Mode;
 
-/// Number of transmittable modes (ids 1..=18).
-pub const TRANSMIT_MODES: i32 = 18;
+/// Number of transmittable modes (ids 1..=20).
+pub const TRANSMIT_MODES: i32 = 20;
 
 /// Mode id used for "Auto detect" / VIS.
 pub const AUTO_MODE_ID: i32 = 0;
 
-/// Resolve a receiver mode id (`0..=18`) to an `sstv` mode.
+/// Resolve a receiver mode id (`0..=20`) to an `sstv` mode.
 ///
 /// Returns `None` for ids outside the table; callers must not panic on bad
 /// ids coming from the other side of the JNI boundary.
@@ -22,7 +22,7 @@ pub fn mode_from_id(id: i32) -> Option<Mode> {
     transmit_mode_from_id(id)
 }
 
-/// Resolve an encoder/transmit mode id (`1..=18`) to an `sstv` mode.
+/// Resolve an encoder/transmit mode id (`1..=20`) to an `sstv` mode.
 ///
 /// Auto (0) is receiver-only and is rejected here.
 pub fn transmit_mode_from_id(id: i32) -> Option<Mode> {
@@ -68,6 +68,8 @@ pub fn name_from_id(id: i32) -> &'static str {
         16 => "PD-180",
         17 => "PD-240",
         18 => "PD-290",
+        19 => "Martin M3",
+        20 => "Martin M4",
         _ => "",
     }
 }
@@ -88,11 +90,11 @@ mod tests {
         }
         assert_eq!(mode_from_id(0), Some(Mode::Auto));
         assert_eq!(transmit_mode_from_id(0), None);
-        assert_eq!(mode_from_id(19), None);
+        assert_eq!(mode_from_id(21), None);
         assert_eq!(mode_from_id(-1), None);
         assert_eq!(transmit_mode_from_id(999), None);
         assert_eq!(name_from_id(0), "");
-        assert_eq!(name_from_id(19), "");
+        assert_eq!(name_from_id(21), "");
     }
 
     #[test]
@@ -116,6 +118,8 @@ mod tests {
             (16, 640, 496),
             (17, 640, 496),
             (18, 800, 616),
+            (19, 320, 128),
+            (20, 320, 128),
         ];
         for (id, width, height) in expected {
             let mode = transmit_mode_from_id(id).expect("mode");

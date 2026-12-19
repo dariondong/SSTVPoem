@@ -2,7 +2,7 @@ package dev.dariondong.sstvpoem.core
 
 /**
  * One SSTV mode. [id] matches the Rust core's mode ids and `sstv::Mode::ALL`
- * order (1..=18); id 0 is the Auto/VIS pseudo-mode. [visCode] is the 7-bit VIS
+ * order (1..=20); id 0 is the Auto/VIS pseudo-mode. [visCode] is the 7-bit VIS
  * code (0 for Auto). Names are the ham-standard display names used by both the
  * catalog and the native `status` JSON ("Martin M1", "Scottie S1", ...).
  * [seconds] is the real encoder airtime at 48 kHz including the VIS/leader
@@ -24,7 +24,7 @@ data class SstvMode(
 /**
  * The UI's source of truth for SSTV modes.
  *
- * Id 0 ("Auto") is exposed through [auto]; [all] contains the 18 real modes in
+ * Id 0 ("Auto") is exposed through [auto]; [all] contains the 20 real modes in
  * catalog order. [featured] is the short list of modes worth surfacing first.
  */
 object ModeCatalog {
@@ -150,6 +150,18 @@ object ModeCatalog {
             blurb = "最高分辨率的 PD-290，800×616，290 秒。",
             featured = false,
         ),
+        SstvMode(
+            id = 19, name = "Martin M3", visCode = 36, width = 320, height = 128,
+            seconds = 59, family = "Martin",
+            blurb = "Martin M1 的半高版本，320×128，57 秒图像；扩展模式。",
+            featured = true,
+        ),
+        SstvMode(
+            id = 20, name = "Martin M4", visCode = 32, width = 320, height = 128,
+            seconds = 31, family = "Martin",
+            blurb = "Martin M2 的半高版本，320×128，29 秒图像；扩展模式。",
+            featured = true,
+        ),
     )
 
     private val byIdMap: Map<Int, SstvMode> = (listOf(auto) + all).associateBy { it.id }
@@ -164,13 +176,13 @@ object ModeCatalog {
     fun byId(id: Int): SstvMode? = byIdMap[id]
 
     /**
-     * Display name for [id]: "Auto" for 0, the catalog name for 1..18, and a
+     * Display name for [id]: "Auto" for 0, the catalog name for 1..20, and a
      * neutral "Mode N" fallback for anything else. Never throws.
      */
     fun name(id: Int): String = byIdMap[id]?.name ?: "Mode $id"
 
-    /** True when [id] is one of the 18 encodable modes (Auto cannot be encoded). */
-    fun isEncodable(id: Int): Boolean = id in 1..18
+    /** True when [id] is one of the 20 encodable modes (Auto cannot be encoded). */
+    fun isEncodable(id: Int): Boolean = id in 1..20
 
     /** Catalog duration in milliseconds, or 0 for Auto/unknown. */
     fun durationMs(id: Int): Long = (byIdMap[id]?.seconds ?: 0).toLong() * 1000L
