@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.util.LruCache
@@ -31,18 +30,6 @@ data class TxImage(
 )
 
 private val bitmapCache = object : LruCache<String, Bitmap>(16) {}
-
-/**
- * Normalised (0..1) rectangle in the source image used as a custom encoder
- * framing. The rectangle's aspect ratio is the target mode's aspect ratio, so
- * the crop fills the SSTV frame without bars.
- */
-data class SourceCrop(
-    val left: Float,
-    val top: Float,
-    val width: Float,
-    val height: Float,
-)
 
 /** Decode a bundled asset (e.g. test_card.png). Safe to call off the main thread. */
 fun loadAssetBitmap(context: Context, assetName: String): Bitmap? {
@@ -79,40 +66,14 @@ fun loadUriBitmap(context: Context, uri: Uri): Bitmap? {
     }
 }
 
-/**
- * Fit (letterbox, black bars), center crop-to-fill, or a custom [crop] of the
- * source in the mode's frame. A valid custom crop always fills the frame; the
- * crop's aspect should match the target frame (the framing editor enforces it).
- */
-fun makeTargetBitmap(
-    source: Bitmap,
-    width: Int,
-    height: Int,
-    fit: Boolean,
-    crop: SourceCrop? = null,
-): Bitmap {
+/** Fit (letterbox, black bars) or crop-to-fill the image in the mode's frame. */
+fun makeTargetBitmap(source: Bitmap, width: Int, height: Int, fit: Boolean): Bitmap {
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(android.graphics.Color.BLACK)
     val sw = source.width.toFloat()
     val sh = source.height.toFloat()
     if (sw <= 0f || sh <= 0f || width <= 0 || height <= 0) return out
-    val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    if (crop != null && crop.width > 0f && crop.height > 0f) {
-        val left = (crop.left * sw).toInt().coerceIn(0, source.width)
-        val top = (crop.top * sh).toInt().coerceIn(0, source.height)
-        val right = ((crop.left + crop.width) * sw).toInt().coerceIn(left, source.width)
-        val bottom = ((crop.top + crop.height) * sh).toInt().coerceIn(top, source.height)
-        if (right - left >= 2 && bottom - top >= 2) {
-            canvas.drawBitmap(
-                source,
-                Rect(left, top, right, bottom),
-                RectF(0f, 0f, width.toFloat(), height.toFloat()),
-                paint,
-            )
-            return out
-        }
-    }
     val scale = if (fit) {
         min(width / sw, height / sh)
     } else {
@@ -122,19 +83,15 @@ fun makeTargetBitmap(
     val dh = sh * scale
     val left = (width - dw) / 2f
     val top = (height - dh) / 2f
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     canvas.drawBitmap(source, null, RectF(left, top, left + dw, top + dh), paint)
     return out
 }
 
 /** Mode-sized preview + ARGB buffer for the encoder. Returns null on OOM. */
-fun prepareTxImage(
-    source: Bitmap,
-    mode: SstvMode,
-    fit: Boolean,
-    crop: SourceCrop? = null,
-): TxImage? {
+fun prepareTxImage(source: Bitmap, mode: SstvMode, fit: Boolean): TxImage? {
     return try {
-        val target = makeTargetBitmap(source, mode.width, mode.height, fit, crop)
+        val target = makeTargetBitmap(source, mode.width, mode.height, fit)
         val argb = IntArray(mode.width * mode.height)
         target.getPixels(argb, 0, mode.width, 0, 0, mode.width, mode.height)
         TxImage(target, argb, mode.width, mode.height)

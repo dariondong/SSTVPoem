@@ -3,6 +3,7 @@ package dev.dariondong.sstvpoem.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -14,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +83,7 @@ import kotlin.math.sin
 
 enum class CaptionColor { PAPER, INK, SIGNAL, YELLOW, BLUE, GREEN }
 
-enum class EditorTool { MOVE, ARROW, RECT, BRUSH }
+enum class EditorTool { MOVE, ARROW, RECT, BRUSH, ERASE }
 
 /** Free-form annotation layers. Coordinates are normalised (0..1) to the image. */
 sealed interface EditLayer {
@@ -138,6 +141,10 @@ fun bitmapToArgb(bitmap: Bitmap): IntArray {
 }
 
 private const val MAX_TEXT_CHARS = 90
+private const val MAX_HISTORY = 20
+
+/** One undoable editor state: the working base image and editable annotation layers. */
+private data class EditorSnapshot(val base: Bitmap, val layers: List<EditLayer>)
 
 private data class TextBlock(
     val paint: Paint,
@@ -186,7 +193,7 @@ fun ImageEditorScreen(
     source: Bitmap,
     applyLabel: String,
     onCancel: () -> Unit,
-    onApply: (Bitmap, List<EditLayer>) -> Unit,
+    onApply: (Bitmap, List<EditLayer>, Bitmap) -> Unit,
     modifier: Modifier = Modifier,
     applySystemInsets: Boolean = false,
     initialLayers: List<EditLayer> = emptyList(),
@@ -200,14 +207,16 @@ fun ImageEditorScreen(
     val settings by SettingsStore.settings.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val typeface = remember(appContext) { captionTypeface(appContext) }
-    val previewSource = remember(source) { scaleDownForPreview(source) }
+    val originalBase = source
+    val baseState = remember(source) { mutableStateOf(source) }
+    val previewSource = remember(baseState.value) { scaleDownForPreview(baseState.value) }
 
     val layersState = remember { mutableStateOf(initialLayers) }
     val selectedIdState = remember { mutableStateOf<Long?>(null) }
     val toolState = remember { mutableStateOf(EditorTool.MOVE) }
     val draftState = remember { mutableStateOf<EditLayer?>(null) }
-    val undoState = remember { mutableStateOf<List<List<EditLayer>>>(emptyList()) }
-    val redoState = remember { mutableStateOf<List<List<EditLayer>>>(emptyList()) }
+    val undoState = remember { mutableStateOf<List<EditorSnapshot>>(emptyList()) }
+    val redoState = remember { mutableStateOf<List<EditorSnapshot>>(emptyList()) }
     val nextIdState = remember { mutableLongStateOf((initialLayers.maxOfOrNull { it.id } ?: 0L) + 1L) }
     val defaultColorState = remember { mutableStateOf(CaptionColor.INK) }
     val defaultTextSizeState = remember { mutableFloatStateOf(0.085f) }
@@ -223,6 +232,10 @@ fun ImageEditorScreen(
     var textDraft by remember { mutableStateOf("") }
     var applying by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var geometryBusy by remember { mutableStateOf(false) }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var showCropDialog by remember { mutableStateOf(false) }
+    var showRotateSheet by remember { mutableStateOf(false) }
 
     val layers = layersState.value
     val selectedId = selectedIdState.value
@@ -237,8 +250,10 @@ fun ImageEditorScreen(
         }
     }
 
-    fun pushHistory(snapshot: List<EditLayer> = layersState.value) {
-        undoState.value = (undoState.value + listOf(snapshot)).takeLast(40)
+    fun currentSnapshot(): EditorSnapshot = EditorSnapshot(baseState.value, layersState.value)
+
+    fun pushHistory(snapshot: EditorSnapshot = currentSnapshot()) {
+        undoState.value = (undoState.value + listOf(snapshot)).takeLast(MAX_HISTORY)
         redoState.value = emptyList()
     }
 
@@ -260,37 +275,48 @@ fun ImageEditorScreen(
         syncDefaults(layer)
     }
 
-    fun restoreLayers(next: List<EditLayer>) {
-        layersState.value = next
-        val sel = next.firstOrNull { it.id == selectedIdState.value }
+    fun restoreSnapshot(snapshot: EditorSnapshot) {
+        val baseChanged = baseState.value !== snapshot.base
+        baseState.value = snapshot.base
+        layersState.value = snapshot.layers
+        val sel = snapshot.layers.firstOrNull { it.id == selectedIdState.value }
         if (sel == null) selectedIdState.value = null else syncDefaults(sel)
         draftState.value = null
         composingText = false
         editingTextId = null
         textEditBaseLayers = null
         textDraft = ""
+        error = null
+        if (baseChanged) {
+            zoomState.value = 1f
+            panState.value = Offset.Zero
+        }
         focusManager.clearFocus()
     }
 
     fun undo() {
         val previous = undoState.value.lastOrNull() ?: return
-        redoState.value = (redoState.value + listOf(layersState.value)).takeLast(40)
+        redoState.value = (redoState.value + listOf(currentSnapshot())).takeLast(MAX_HISTORY)
         undoState.value = undoState.value.dropLast(1)
-        restoreLayers(previous)
+        restoreSnapshot(previous)
     }
 
     fun redo() {
         val next = redoState.value.lastOrNull() ?: return
-        undoState.value = (undoState.value + listOf(layersState.value)).takeLast(40)
+        undoState.value = (undoState.value + listOf(currentSnapshot())).takeLast(MAX_HISTORY)
         redoState.value = redoState.value.dropLast(1)
-        restoreLayers(next)
+        restoreSnapshot(next)
     }
 
     fun chooseTool(next: EditorTool) {
+        if (geometryBusy) return
         focusManager.clearFocus()
-        toolState.value = next
+        // Every drawing/eraser tool is a mode. Tapping the active tool again
+        // returns to selection; it no longer jumps back after one element.
+        val resolved = if (next != EditorTool.MOVE && toolState.value == next) EditorTool.MOVE else next
+        toolState.value = resolved
         draftState.value = null
-        if (next != EditorTool.MOVE) selectedIdState.value = null
+        if (resolved != EditorTool.MOVE) selectedIdState.value = null
         error = null
     }
 
@@ -433,7 +459,7 @@ fun ImageEditorScreen(
             if (current != null) {
                 val updated = current.copy(text = content.take(MAX_TEXT_CHARS))
                 if (current.text != updated.text) {
-                    pushHistory(base)
+                    pushHistory(EditorSnapshot(baseState.value, base))
                     layersState.value = base.map { if (it.id == editId) updated else it }
                 } else {
                     layersState.value = base
@@ -487,10 +513,148 @@ fun ImageEditorScreen(
         hapticTap()
     }
 
+    // ------------------------------------------------------- crop / rotate
+
+    /** Flatten current annotations into the base for a geometry operation. */
+    fun flattenCurrent(): Bitmap {
+        val base = baseState.value
+        val currentLayers = layersState.value
+        if (currentLayers.isEmpty()) return base
+        return renderLayers(base, currentLayers, appContext)
+    }
+
+    fun openCrop() {
+        if (geometryBusy || applying || composingText) return
+        focusManager.clearFocus()
+        toolState.value = EditorTool.MOVE
+        selectedIdState.value = null
+        draftState.value = null
+        error = null
+        geometryBusy = true
+        coroutineScope.launch {
+            val flat = withContext(Dispatchers.Default) {
+                runCatching { flattenCurrent() }.getOrNull()
+            }
+            geometryBusy = false
+            if (flat == null) {
+                error = "无法准备裁剪画面，请重试。"
+            } else {
+                cropSource = flat
+                showCropDialog = true
+            }
+        }
+    }
+
+    fun applyCropRegion(region: CropRegion) {
+        if (geometryBusy) return
+        val flat = cropSource ?: return
+        val sw = flat.width
+        val sh = flat.height
+        if (sw <= 0 || sh <= 0) return
+        val left = (region.left * sw).roundToInt().coerceIn(0, sw - 1)
+        val top = (region.top * sh).roundToInt().coerceIn(0, sh - 1)
+        val right = ((region.left + region.width) * sw).roundToInt().coerceIn(left + 1, sw)
+        val bottom = ((region.top + region.height) * sh).roundToInt().coerceIn(top + 1, sh)
+        val cw = right - left
+        val ch = bottom - top
+        val snapshot = currentSnapshot()
+        if (cw == sw && ch == sh) {
+            showCropDialog = false
+            cropSource = null
+            return
+        }
+        geometryBusy = true
+        coroutineScope.launch {
+            val cropped = withContext(Dispatchers.Default) {
+                runCatching { Bitmap.createBitmap(flat, left, top, cw, ch) }.getOrNull()
+            }
+            geometryBusy = false
+            if (cropped == null) {
+                error = "裁剪失败，请重试。"
+                return@launch
+            }
+            if (flat !== baseState.value) runCatching { flat.recycle() }
+            pushHistory(snapshot)
+            baseState.value = cropped
+            layersState.value = emptyList()
+            selectedIdState.value = null
+            draftState.value = null
+            cropSource = null
+            showCropDialog = false
+            zoomState.value = 1f
+            panState.value = Offset.Zero
+            toolState.value = EditorTool.MOVE
+            hapticTap()
+        }
+    }
+
+    fun openRotateChooser() {
+        if (geometryBusy || applying || composingText) return
+        focusManager.clearFocus()
+        toolState.value = EditorTool.MOVE
+        selectedIdState.value = null
+        draftState.value = null
+        error = null
+        showRotateSheet = true
+    }
+
+    fun rotateCurrent(clockwise: Boolean) {
+        showRotateSheet = false
+        if (geometryBusy || applying) return
+        val snapshot = currentSnapshot()
+        geometryBusy = true
+        coroutineScope.launch {
+            val flat = withContext(Dispatchers.Default) {
+                runCatching { flattenCurrent() }.getOrNull()
+            }
+            val rotated = if (flat == null) {
+                null
+            } else {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val matrix = Matrix().apply { postRotate(if (clockwise) 90f else -90f) }
+                        Bitmap.createBitmap(flat, 0, 0, flat.width, flat.height, matrix, true)
+                    }.getOrNull()
+                }
+            }
+            geometryBusy = false
+            if (rotated == null) {
+                error = "旋转失败，请重试。"
+                return@launch
+            }
+            if (flat != null && flat !== baseState.value) runCatching { flat.recycle() }
+            pushHistory(snapshot)
+            baseState.value = rotated
+            layersState.value = emptyList()
+            selectedIdState.value = null
+            draftState.value = null
+            zoomState.value = 1f
+            panState.value = Offset.Zero
+            toolState.value = EditorTool.MOVE
+            hapticTap()
+        }
+    }
+
     // ----------------------------------------------------------- gestures
 
+    fun eraseAt(norm: Offset, session: EraseDrag?) {
+        val hit = hitTestLayer(layersState.value, norm.x, norm.y, previewSource.width, previewSource.height, typeface) ?: return
+        if (session != null) {
+            if (!session.historyPushed) {
+                pushHistory(EditorSnapshot(baseState.value, session.originalLayers))
+                session.historyPushed = true
+            }
+        } else {
+            pushHistory()
+        }
+        layersState.value = layersState.value.filterNot { it.id == hit.id }
+        selectedIdState.value = null
+        draftState.value = null
+        hapticTap()
+    }
+
     fun beginSingle(startScreen: Offset): CanvasDrag? {
-        if (composingText) return null
+        if (composingText || geometryBusy) return null
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return null
         val startNorm = screenToNorm(startScreen, cs, zoomState.value, panState.value)
@@ -511,6 +675,11 @@ fun ImageEditorScreen(
                 return MoveDrag(hit.id, layersState.value, startNorm)
             }
             return PanDrag(startScreen, panState.value)
+        }
+        if (currentTool == EditorTool.ERASE) {
+            val session = EraseDrag(layersState.value)
+            eraseAt(startNorm, session)
+            return session
         }
         val id = nextIdState.value
         nextIdState.value += 1L
@@ -550,6 +719,7 @@ fun ImageEditorScreen(
                     if (it.id == session.id) resizeLayer(it, session.handle, norm, previewSource.width, previewSource.height, typeface) else it
                 }
             }
+            is EraseDrag -> eraseAt(norm, session)
             is DrawDrag -> {
                 val current = draftState.value ?: return
                 draftState.value = when (current) {
@@ -573,14 +743,14 @@ fun ImageEditorScreen(
         when (session) {
             is MoveDrag -> {
                 if (layersState.value != session.base) {
-                    pushHistory(session.base)
+                    pushHistory(EditorSnapshot(baseState.value, session.base))
                     val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
                     if (sel != null) syncDefaults(sel)
                 }
             }
             is ResizeDrag -> {
                 if (layersState.value != session.base) {
-                    pushHistory(session.base)
+                    pushHistory(EditorSnapshot(baseState.value, session.base))
                     val sel = layersState.value.firstOrNull { it.id == selectedIdState.value }
                     if (sel != null) syncDefaults(sel)
                 }
@@ -590,22 +760,27 @@ fun ImageEditorScreen(
                 if (drawn != null && isMeaningful(drawn)) {
                     pushHistory()
                     layersState.value = layersState.value + drawn
-                    selectedIdState.value = drawn.id
+                    selectedIdState.value = null
                     syncDefaults(drawn)
                     hapticTap()
                 }
                 draftState.value = null
-                toolState.value = EditorTool.MOVE
             }
             is PanDrag -> Unit
+            is EraseDrag -> Unit
         }
     }
 
     fun handleTapScreen(screen: Offset) {
-        if (composingText || toolState.value != EditorTool.MOVE) return
+        if (composingText || geometryBusy) return
         val cs = canvasSizeState.value
         if (cs.width <= 0 || cs.height <= 0) return
         val norm = screenToNorm(screen, cs, zoomState.value, panState.value)
+        if (toolState.value == EditorTool.ERASE) {
+            eraseAt(norm, null)
+            return
+        }
+        if (toolState.value != EditorTool.MOVE) return
         val hit = hitTestLayer(layersState.value, norm.x, norm.y, previewSource.width, previewSource.height, typeface)
         if (hit == null) {
             selectedIdState.value = null
@@ -627,6 +802,7 @@ fun ImageEditorScreen(
     val previewBitmap = preview ?: previewSource
     val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
 
+    val baseChanged = baseState.value !== originalBase
     val hasVisibleContent = layers.any { layer ->
         when (layer) {
             is TextLayer -> layer.text.isNotBlank()
@@ -645,20 +821,22 @@ fun ImageEditorScreen(
     }
 
     fun applyEdit() {
-        if (applying || !hasVisibleContent) return
+        if (applying || geometryBusy) return
+        if (!hasVisibleContent && !baseChanged) return
         applying = true
         error = null
         coroutineScope.launch {
+            val base = baseState.value
             val snapshot = layersState.value
             val rendered = withContext(Dispatchers.Default) {
-                runCatching { renderLayers(source, snapshot, appContext) }.getOrNull()
+                runCatching { renderLayers(base, snapshot, appContext) }.getOrNull()
             }
             applying = false
             if (rendered == null) {
                 error = "渲染失败，请重试。"
             } else {
                 hapticTap()
-                onApply(rendered, snapshot)
+                onApply(rendered, snapshot, base)
             }
         }
     }
@@ -707,7 +885,7 @@ fun ImageEditorScreen(
                     enabled = if (composingText) {
                         textDraft.isNotBlank()
                     } else {
-                        hasVisibleContent && !applying
+                        (hasVisibleContent || baseChanged) && !applying && !geometryBusy
                     },
                     prominent = true,
                     onClick = {
@@ -745,9 +923,25 @@ fun ImageEditorScreen(
                                     val pressed = event.changes.filter { it.pressed }
                                     if (pressed.isEmpty()) break
 
-                                    if (!dragged && pressed.size >= 2) {
+                                    if (pressed.size >= 2) {
                                         if (!multi) {
                                             multi = true
+                                            // A second finger always takes over as a pinch,
+                                            // even if the first finger already started a
+                                            // pan, a shape drag or a stroke.
+                                            when (val active = session) {
+                                                is DrawDrag -> draftState.value = null
+                                                is MoveDrag -> layersState.value = active.base
+                                                is ResizeDrag -> layersState.value = active.base
+                                                is EraseDrag -> {
+                                                    layersState.value = active.originalLayers
+                                                    if (active.historyPushed) {
+                                                        undoState.value = undoState.value.dropLast(1)
+                                                    }
+                                                }
+                                                else -> Unit
+                                            }
+                                            session = null
                                             val c = Offset(
                                                 pressed.sumOf { it.position.x.toDouble() }.toFloat() / pressed.size,
                                                 pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size,
@@ -912,7 +1106,10 @@ fun ImageEditorScreen(
                     }
                 } else {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -945,6 +1142,24 @@ fun ImageEditorScreen(
                         label = "方框",
                         active = tool == EditorTool.RECT,
                         onClick = { chooseTool(EditorTool.RECT) },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Eraser,
+                        label = "橡皮",
+                        active = tool == EditorTool.ERASE,
+                        onClick = { chooseTool(EditorTool.ERASE) },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Crop,
+                        label = "裁剪",
+                        active = false,
+                        onClick = { openCrop() },
+                    )
+                    EditorToolButton(
+                        glyph = PixelGlyph.Rotate,
+                        label = "旋转",
+                        active = false,
+                        onClick = { openRotateChooser() },
                     )
                 }
                 Row(
@@ -1064,12 +1279,34 @@ fun ImageEditorScreen(
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     }
+                } else if (tool == EditorTool.ARROW || tool == EditorTool.RECT || tool == EditorTool.BRUSH) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PixelLabel(cn = "线宽", en = "WIDTH")
+                        Spacer(Modifier.width(8.dp))
+                        Text("${(defaultStrokeState.value * 100f).roundToInt()}%", style = PoemType.tinyCaption)
+                    }
+                    PixelSlider(
+                        value = defaultStrokeState.value,
+                        range = 0.004f..0.03f,
+                        onStart = {},
+                        onChange = { value -> defaultStrokeState.value = value },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                } else if (tool == EditorTool.ERASE) {
+                    Text(
+                        "点按或划过标注，把它擦掉；再点一次“橡皮”返回选择。",
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
                 } else {
                     Text(
                         text = if (layers.isEmpty()) {
-                            "点“文字”添加文字，或用箭头 / 方框 / 画笔在图上画；双指缩放底图。"
+                            "点“文字”添加文字，或用箭头 / 方框 / 涂鸦在图上画；双指缩放底图。"
                         } else {
-                            "点选对象显示控制框；拖动角柄缩放，拖动空白平移底图。"
+                            "点选对象显示控制框；拖动角柄缩放、拖空白平移；再点已选工具可返回选择。"
                         },
                         style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1087,6 +1324,48 @@ fun ImageEditorScreen(
         }
 
 
+    }
+
+    if (showCropDialog) {
+        cropSource?.let { src ->
+            ImageCropDialog(
+                source = src,
+                onDismiss = {
+                    showCropDialog = false
+                    cropSource = null
+                },
+                onApply = { region -> applyCropRegion(region) },
+            )
+        }
+    }
+
+    if (showRotateSheet) {
+        PoemBottomSheet(
+            title = "旋转",
+            cnLabel = "旋转",
+            enLabel = "ROTATE",
+            onDismiss = { showRotateSheet = false },
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                Text(
+                    "旋转会先把当前标注合并进底图；可撤销。之后仍可继续添加标注。",
+                    style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                )
+                Spacer(Modifier.height(8.dp))
+                TextAction(
+                    text = "向左旋转 90°",
+                    onClick = { rotateCurrent(false) },
+                    underlined = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                TextAction(
+                    text = "向右旋转 90°",
+                    onClick = { rotateCurrent(true) },
+                    underlined = true,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+        }
     }
 }
 
@@ -1170,6 +1449,9 @@ private data class MoveDrag(val id: Long, val base: List<EditLayer>, val start: 
 private data class PanDrag(val startScreen: Offset, val basePan: Offset) : CanvasDrag
 private data class ResizeDrag(val id: Long, val handle: EditHandle, val base: List<EditLayer>) : CanvasDrag
 private data class DrawDrag(val tool: EditorTool) : CanvasDrag
+private class EraseDrag(val originalLayers: List<EditLayer>) : CanvasDrag {
+    var historyPushed: Boolean = false
+}
 
 private fun layerBoundsNorm(layer: EditLayer, w: Int, h: Int, typeface: Typeface): NormalBounds? {
     if (w <= 0 || h <= 0) return null

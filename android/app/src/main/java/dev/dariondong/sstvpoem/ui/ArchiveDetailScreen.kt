@@ -186,7 +186,7 @@ fun ArchiveDetailScreen(
             source = editing,
             applyLabel = "存为新档案",
             onCancel = { editorSource = null },
-            onApply = { edited, _ ->
+            onApply = { edited, _, _ ->
                 editorSource = null
                 coroutineScope.launch {
                     val newItem = withContext(Dispatchers.IO) {

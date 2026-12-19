@@ -78,8 +78,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
 
     var selectedModeId by rememberSaveable { mutableIntStateOf(settings.encodeModeId) }
     var useFit by rememberSaveable { mutableStateOf(settings.encodeUseFit) }
-    var customCrop by remember { mutableStateOf<SourceCrop?>(null) }
-    var showFraming by remember { mutableStateOf(false) }
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var sourceLabel by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
@@ -148,7 +146,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 if (bmp != null) {
                     sourceBitmap = bmp
                     sourceLabel = "来自相册"
-                    customCrop = null
                     editorBase = null
                     editorLayers = emptyList()
                     editorProjectId = null
@@ -179,8 +176,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             if (bmp != null) {
                 sourceBitmap = bmp
                 sourceLabel = "内置测试卡"
-                customCrop = null
-                editorBase = null
+                    editorBase = null
                 editorLayers = emptyList()
                 editorProjectId = null
                 editorOriginLabel = ""
@@ -202,13 +198,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             editorProjectId = null
         }
         showEditor = true
-    }
-
-    fun openFraming() {
-        if (sourceBitmap == null) return
-        stopPlaybackIfNeeded()
-        notice = null
-        showFraming = true
     }
 
     fun openEditsSheet() {
@@ -238,7 +227,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
             } ?: project.base
             sourceBitmap = flattened
             sourceLabel = "已编辑图像"
-            customCrop = null
             sourceProblem = null
             editorBase = project.base
             editorLayers = project.layers
@@ -265,22 +253,15 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         sourceBitmap,
         mode.id,
         useFit,
-        customCrop,
     ) {
         val src = sourceBitmap
         value = if (src == null) {
             null
         } else {
             withContext(Dispatchers.Default) {
-                runCatching { prepareTxImage(src, mode, useFit, customCrop) }.getOrNull()
+                runCatching { prepareTxImage(src, mode, useFit) }.getOrNull()
             }
         }
-    }
-
-    val framingLabel = when {
-        customCrop != null -> "裁剪/缩放"
-        useFit -> "留边"
-        else -> "裁切"
     }
 
     // Haptic only on natural completion: progress reaches 1 while playing flips off.
@@ -361,17 +342,13 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     val outputName = outputDevices.firstOrNull { it.id == effectiveOutputId }?.name ?: "系统默认"
     val encodePresets = settings.encodePresets
     val activePreset = encodePresets.firstOrNull {
-        customCrop == null && it.modeId == selectedModeId && it.useFit == useFit && it.outputDeviceId == effectiveOutputId
+        it.modeId == selectedModeId && it.useFit == useFit && it.outputDeviceId == effectiveOutputId
     }
 
     fun presetOutputLabel(id: Int): String =
         if (id == 0) "系统默认" else outputDevices.firstOrNull { it.id == id }?.name ?: "系统默认"
 
     fun openPresetSheet() {
-        if (customCrop != null) {
-            notice = "预设不保存裁剪/缩放取景；请先切回“留边”或“裁切”再保存预设。"
-            return
-        }
         stopPlaybackIfNeeded()
         presetName = nextPresetName(settings.encodePresets)
         notice = null
@@ -383,7 +360,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
         selectedModeId = preset.modeId
         SettingsStore.setEncodeModeId(context, preset.modeId)
         useFit = preset.useFit
-        customCrop = null
         SettingsStore.setEncodeUseFit(context, preset.useFit)
         SettingsStore.setTxOutputDevice(context, preset.outputDeviceId)
         showPresetSheet = false
@@ -613,12 +589,11 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     Spacer(Modifier.weight(1f))
                     TextChoice(
                         text = "留边",
-                        selected = customCrop == null && useFit,
+                        selected = useFit,
                         onClick = {
-                            if (!useFit || customCrop != null) {
+                            if (!useFit) {
                                 stopPlaybackIfNeeded()
                                 useFit = true
-                                customCrop = null
                                 SettingsStore.setEncodeUseFit(context, true)
                             }
                         },
@@ -626,32 +601,16 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(16.dp))
                     TextChoice(
                         text = "裁切",
-                        selected = customCrop == null && !useFit,
+                        selected = !useFit,
                         onClick = {
-                            if (useFit || customCrop != null) {
+                            if (useFit) {
                                 stopPlaybackIfNeeded()
                                 useFit = false
-                                customCrop = null
                                 SettingsStore.setEncodeUseFit(context, false)
                             }
                         },
                     )
-                    Spacer(Modifier.width(16.dp))
-                    TextChoice(
-                        text = "裁剪/缩放",
-                        selected = customCrop != null,
-                        onClick = { openFraming() },
-                    )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (customCrop != null) {
-                        "已应用裁剪/缩放：框内画面填满 ${mode.width}×${mode.height}；再点“裁剪/缩放”可重新调整。"
-                    } else {
-                        "图库或测试卡图片可点“裁剪/缩放”自由取景：双指放大缩小、拖动平移，框内即最终编码画面。"
-                    },
-                    style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
-                )
 
                 Rule()
                 Row(
@@ -782,7 +741,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 onSelect = { id ->
                     stopPlaybackIfNeeded()
                     selectedModeId = id
-                    customCrop = null
                     SettingsStore.setEncodeModeId(context, id)
                     showModeSheet = false
                     notice = null
@@ -790,24 +748,6 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 },
                 onDismiss = { showModeSheet = false },
             )
-        }
-
-        if (showFraming) {
-            val framingSource = sourceBitmap
-            if (framingSource != null) {
-                ImageFramingDialog(
-                    source = framingSource,
-                    mode = mode,
-                    initialCrop = customCrop,
-                    onDismiss = { showFraming = false },
-                    onApply = { crop ->
-                        customCrop = crop
-                        showFraming = false
-                        notice = "已应用裁剪/缩放取景"
-                        hapticTap()
-                    },
-                )
-            }
         }
 
         if (showPresetSheet) {
@@ -827,7 +767,7 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     Text("当前配置", style = PoemType.action)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${mode.name} · $framingLabel · $outputName",
+                        "${mode.name} · ${if (useFit) "留边" else "裁切"} · $outputName",
                         style = PoemType.meta.copy(fontSize = 11.sp),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -976,19 +916,20 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                             source = base,
                             applyLabel = "用于编码",
                             onCancel = { showEditor = false },
-                            onApply = { edited, newLayers ->
+                            onApply = { edited, newLayers, newBase ->
                                 sourceBitmap = edited
                                 sourceLabel = "已编辑图像"
                                 sourceProblem = null
                                 notice = "已写入编码图像；编辑已保存，可再次打开"
                                 editorLayers = newLayers
+                                editorBase = newBase
                                 showEditor = false
                                 val origin = editorOriginLabel.ifBlank { "图像" }
                                 val existingId = editorProjectId
                                 coroutineScope.launch {
                                     val meta = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            EditProjectStore.save(context.applicationContext, base, newLayers, origin, existingId)
+                                            EditProjectStore.save(context.applicationContext, newBase, newLayers, origin, existingId)
                                         }.getOrNull()
                                     }
                                     if (meta != null) {
