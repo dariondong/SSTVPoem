@@ -1,0 +1,28 @@
+name: Fetch SSDV sample
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch public ASRTU-1 SSDV recording
+        run: |
+          set -euo pipefail
+          mkdir -p sample
+          curl -sSL --max-time 240 -o sample/asrtu1_ssdv.ogg \
+            'https://network-satnogs.freetls.fastly.net/media/data_obs/2025/10/30/13/12647974/satnogs_12647974_2025-10-30T13-48-57.ogg' \
+            || curl -sSL --max-time 240 -o sample/asrtu1_ssdv.ogg \
+            'https://archive.org/download/satnogs-observations-012640001-012650000/satnogs-observations-012647001-012648000.zip/satnogs_12647974_2025-10-30T13-48-57.ogg'
+          ls -l sample
+          file sample/asrtu1_ssdv.ogg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -y -i sample/asrtu1_ssdv.ogg -ac 1 -ar 48000 sample/asrtu1_ssdv.wav
+          ffmpeg -y -i sample/asrtu1_ssdv.ogg -ac 2 -ar 48000 sample/asrtu1_ssdv_stereo.wav
+          ls -lh sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssdv-sample
+          path: sample/*
+          if-no-files-found: error
