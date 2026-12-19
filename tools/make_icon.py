@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the SSTVPoem adaptive-icon foreground and a preview icon.
+"""Generate the SITV Poem adaptive-icon foreground and a preview icon.
 
 Design: a black 6x7 pixel 'S' on white, with one signal-red pixel full stop.
 """

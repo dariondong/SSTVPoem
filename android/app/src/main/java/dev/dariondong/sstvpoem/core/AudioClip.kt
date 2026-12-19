@@ -129,7 +129,7 @@ object AudioClip {
         if (endFrame <= startFrame) return null
         val dir = File(context.applicationContext.cacheDir, CLIP_DIR).apply { mkdirs() }
         dir.listFiles()?.forEach { runCatching { it.delete() } }
-        val target = File(dir, "SSTVPoem_clip_${System.currentTimeMillis()}.wav")
+        val target = File(dir, "SITVPoem_clip_${System.currentTimeMillis()}.wav")
         return runCatching {
             val byteStart = info.dataOffset + startFrame * info.frameBytes
             val bytes = (endFrame - startFrame) * info.frameBytes

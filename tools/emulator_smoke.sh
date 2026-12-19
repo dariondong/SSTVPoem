@@ -233,12 +233,12 @@ if tap_by_text "录音"; then
   sleep 2
   shot 06b-recordings.png
   capture_ui screens/ui-recordings.xml
-  # Export the recording WAV into Download/SSTVPoem, then decode a range.
+  # Export the recording WAV into Download/SITVPoem, then decode a range.
   if tap_by_text "导出"; then
     sleep 4
     shot 06b1-recording-exported.png
     capture_ui screens/ui-recording-exported.xml
-    adb shell ls -l /sdcard/Download/SSTVPoem > screens/recording-export-dir.txt 2>&1 || true
+    adb shell ls -l /sdcard/Download/SITVPoem > screens/recording-export-dir.txt 2>&1 || true
   else
     echo "recording export action not found"
   fi
@@ -488,7 +488,7 @@ if tap_by_text "保存 WAV"; then
   sleep 5
   shot 15a-wav-saved.png
   capture_ui screens/ui-wav-saved.xml
-  adb shell ls -l /sdcard/Download/SSTVPoem > screens/wav-dir.txt 2>&1 || true
+  adb shell ls -l /sdcard/Download/SITVPoem > screens/wav-dir.txt 2>&1 || true
 else
   echo "save WAV not found by text"
 fi
@@ -558,7 +558,7 @@ else
   echo "mode row not found by text"
 fi
 
-# About page: open Settings → 关于 SSTVPoem, capture the auto update check.
+# About page: open Settings → 关于 SITV Poem, capture the auto update check.
 adb shell input tap 945 2280
 sleep 2
 # The settings page grew; bring the About row into view.
@@ -566,7 +566,7 @@ adb shell input swipe 540 1800 540 900 400
 sleep 1
 adb shell input swipe 540 1800 540 900 400
 sleep 1
-if tap_by_text "关于 SSTVPoem"; then
+if tap_by_text "关于 SITV Poem"; then
   sleep 2
   shot 18-about.png
   # The page checks GitHub on open; allow API/fallback + layout to settle.

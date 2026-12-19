@@ -22,10 +22,10 @@ import java.io.File
  */
 object ExportUtils {
 
-    private const val GALLERY_ALBUM = "SSTVPoem"
+    private const val GALLERY_ALBUM = "SITVPoem"
 
     /**
-     * Copies [item]'s PNG into `Pictures/SSTVPoem` via MediaStore. Returns true
+     * Copies [item]'s PNG into `Pictures/SITVPoem` via MediaStore. Returns true
      * on success. No storage permission is required on API 29+.
      */
     fun saveImageToGallery(context: Context, item: ArchiveItem): Boolean {
@@ -61,13 +61,13 @@ object ExportUtils {
 
     /**
      * Copies an exported WAV into the public Downloads collection under
-     * `Download/SSTVPoem`. Returns the human-readable relative path on success.
+     * `Download/SITVPoem`. Returns the human-readable relative path on success.
      * Uses MediaStore, so no storage permission is required on API 29+.
      */
     fun saveWavToDownloads(context: Context, file: File): String? {
         if (!file.isFile) return null
         val app = context.applicationContext
-        val name = file.name.ifBlank { "sstv_export.wav" }
+        val name = file.name.ifBlank { "sitv_export.wav" }
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/$GALLERY_ALBUM"
         val resolver = app.contentResolver
         val values = ContentValues().apply {

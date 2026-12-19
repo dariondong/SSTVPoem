@@ -46,7 +46,7 @@ fun secondsValue(ms: Long): String = ((ms + 500L) / 1000L).toString()
 
 /**
  * A small editorial epigraph, one line a day. Original lines; they are part of
- * the "poem" in SSTVPoem and deliberately understated. The UI renders them in
+ * the "poem" in SITV Poem and deliberately understated. The UI renders them in
  * the pixel CJK face only if the glyphs exist (Fusion Pixel covers all of them).
  */
 private val POEM_LINES = listOf(

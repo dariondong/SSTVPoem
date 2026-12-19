@@ -41,7 +41,7 @@ import java.io.InputStream
  */
 object ReceiverController {
 
-    private const val TAG = "SSTVPoem"
+    private const val TAG = "SITVPoem"
     private const val SAMPLE_RATE_PRIMARY = 48000
     private const val SAMPLE_RATE_FALLBACK = 44100
     private const val POLL_INTERVAL_MS = 50L

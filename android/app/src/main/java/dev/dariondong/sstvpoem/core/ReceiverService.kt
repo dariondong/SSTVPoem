@@ -129,7 +129,7 @@ class ReceiverService : Service() {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sstv)
-            .setContentTitle("正在守听 SSTV")
+            .setContentTitle("正在守听 SITV")
             .setContentText("等待 VIS 校准头")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -163,7 +163,7 @@ class ReceiverService : Service() {
                 "守听状态",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "正在守听 SSTV 时显示的前台通知"
+                description = "正在守听 SITV 时显示的前台通知"
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setSound(null, null)

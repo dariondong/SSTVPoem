@@ -37,7 +37,7 @@ import java.util.Locale
  */
 object TransmitController {
 
-    private const val TAG = "SSTVPoem"
+    private const val TAG = "SITVPoem"
     private const val SAMPLE_RATE = 48000
     private const val CHUNK_SAMPLES = 1920 // 40 ms per encoder read / AudioTrack write
     private const val IDLE_WAIT_MS = 3000L
@@ -188,7 +188,7 @@ object TransmitController {
             val dir = File(app.cacheDir, "exports").apply { if (!exists()) mkdirs() }
             pruneOldExports(dir)
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val baseName = "SSTVPoem_${mode.name.replace(' ', '-')}_$stamp"
+            val baseName = "SITVPoem_${mode.name.replace(' ', '-')}_$stamp"
             var outFile = File(dir, "$baseName.wav")
             var suffix = 2
             while (outFile.exists()) {

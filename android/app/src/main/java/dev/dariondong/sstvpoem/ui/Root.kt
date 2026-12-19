@@ -163,7 +163,7 @@ private fun Masthead(onWordmarkClick: () -> Unit) {
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("SSTV POEM", style = PoemType.wordmark, maxLines = 1)
+            Text("SITV POEM", style = PoemType.wordmark, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(8.dp).background(Signal))
         }

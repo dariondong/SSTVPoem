@@ -152,7 +152,7 @@ fun ArchiveDetailScreen(
                 runCatching { ExportUtils.saveImageToGallery(context, item) }.getOrDefault(false)
             }
             savingGallery = false
-            notice = if (ok) "已保存到相册 · Pictures/SSTVPoem" else "保存到相册失败。"
+            notice = if (ok) "已保存到相册 · Pictures/SITVPoem" else "保存到相册失败。"
             noticeError = !ok
             if (ok && settings.haptics) hapticTap()
         }
@@ -351,7 +351,7 @@ fun ArchiveDetailScreen(
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "图像与备注保存在本机；保存到相册会复制到 Pictures/SSTVPoem。",
+                    text = "图像与备注保存在本机；保存到相册会复制到 Pictures/SITVPoem。",
                     style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
                     modifier = Modifier.weight(1f),
                 )

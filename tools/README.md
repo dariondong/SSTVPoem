@@ -1,6 +1,6 @@
 # tools
 
-Host-side helpers for the SSTVPoem repo. Nothing here is part of the Android
+Host-side helpers for the SITV Poem repo. Nothing here is part of the Android
 build.
 
 ## `make_demo_wav.sh` — test card → SSTV audio
