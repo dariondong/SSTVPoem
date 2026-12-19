@@ -66,8 +66,10 @@ fork builds as updates to the official app.
    + 2× replay, a post-mic recordings-list check, encoder preset save/load,
    editable encode records (reopen the same document and a saved record, also
    after restarting), direct WAV save to `Download/SSTVpoem` plus share, and the
-   About auto-update check. The system DocumentsUI picker for importing a local
-   WAV is not auto-clicked (drive it once by hand when validating a release).
+   About auto-update check, and the external MP3 open path (push a 44.1 kHz
+   stereo MP3, launch `ACTION_VIEW` for `audio/mpeg`, verify the decoded image is
+   auto-archived). The system DocumentsUI picker for importing a local WAV/MP3
+   is not auto-clicked (drive it once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
    README if needed, and commit.
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.

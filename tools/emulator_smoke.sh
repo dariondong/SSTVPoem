@@ -689,13 +689,43 @@ fi
 # must use its registered intent filters, switch to Receive, decode with
 # MediaCodec, auto-archive the image and show the "已自动保存" state.
 adb push tools/qa/demo_robot36_44100_stereo.mp3 /sdcard/Music/sstvpoem_qa_demo.mp3
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-  -d file:///sdcard/Music/sstvpoem_qa_demo.mp3 >/dev/null 2>&1 || true
+adb shell chmod 644 /sdcard/Music/sstvpoem_qa_demo.mp3 2>/dev/null || true
+rm -f screens/mp3-query.txt
+# Android 11+ ignores the old MEDIA_SCANNER_SCAN_FILE broadcast. Try every public
+# scan mechanism (the media shell service, media_scanner, content calls, the
+# legacy broadcast, and a direct MediaStore insert as a last resort); all output
+# goes into the artifact so a version that changed the CLI is diagnosable.
+{
+  echo '--- cmd media scanner scan ---'
+  adb shell cmd media scanner scan /sdcard/Music/sstvpoem_qa_demo.mp3 2>&1 || true
+  echo '--- cmd media_provider scan ---'
+  adb shell cmd media_provider scan /sdcard/Music/sstvpoem_qa_demo.mp3 2>&1 || true
+  echo '--- cmd media_scanner scan-file ---'
+  adb shell cmd media_scanner scan-file /sdcard/Music/sstvpoem_qa_demo.mp3 2>&1 || true
+  echo '--- content call scan_file ---'
+  adb shell content call --uri content://media --method scan_file \
+    --arg /sdcard/Music/sstvpoem_qa_demo.mp3 2>&1 || true
+  echo '--- content call scan_volume ---'
+  adb shell content call --uri content://media --method scan_volume \
+    --arg volume_name=external --arg scan_always=true 2>&1 || true
+  echo '--- broadcast scan file ---'
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d file:///sdcard/Music/sstvpoem_qa_demo.mp3 2>&1 || true
+  echo '--- content insert fallback ---'
+  adb shell content insert --uri content://media/external/audio/media \
+    --bind _data:s:/sdcard/Music/sstvpoem_qa_demo.mp3 \
+    --bind _display_name:s:sstvpoem_qa_demo.mp3 \
+    --bind mime_type:s:audio/mpeg \
+    --bind title:s:sstvpoem_qa_demo \
+    --bind duration:l:37746 \
+    --bind is_music:i:1 2>&1 || true
+} > screens/mp3-scan.txt
 sleep 3
 MEDIA_URI=""
-for _ in $(seq 1 15); do
-  MEDIA_ID="$(adb shell content query --uri content://media/external/audio/media \
-    --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" 2>/dev/null \
+for _ in $(seq 1 20); do
+  MEDIA_ID="$(adb shell content query --user 0 --uri content://media/external/audio/media \
+    --projection _id,_display_name --where "_display_name='sstvpoem_qa_demo.mp3'" 2>&1 \
+    | tee -a screens/mp3-query.txt \
     | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n1 | tr -d '\r')"
   if [ -n "${MEDIA_ID:-}" ]; then
     MEDIA_URI="content://media/external/audio/media/${MEDIA_ID}"
@@ -703,22 +733,22 @@ for _ in $(seq 1 15); do
   fi
   sleep 2
 done
-if [ -z "${MEDIA_URI}" ]; then
-  # Fallback without the MediaStore scanner: an external-storage DocumentsProvider
-  # URI with an explicit read grant. This still exercises the open-with path.
-  MEDIA_URI="content://com.android.externalstorage.documents/document/primary%3AMusic%2Fsstvpoem_qa_demo.mp3"
-fi
 echo "${MEDIA_URI}" > screens/mp3-open-uri.txt
-adb shell cmd package query-activities -a android.intent.action.VIEW -t audio/mpeg \
+adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
+  -c android.intent.category.DEFAULT -t audio/mpeg \
   > screens/mp3-view-resolvers.txt 2>&1 || true
-adb shell cmd package query-activities -a android.intent.action.SEND -t audio/mpeg \
-  > screens/mp3-send-resolvers.txt 2>&1 || true
+adb shell cmd package query-activities --user 0 -a android.intent.action.SEND \
+  -t audio/mpeg > screens/mp3-send-resolvers.txt 2>&1 || true
 adb shell am force-stop dev.dariondong.sstvpoem
 sleep 1
-adb shell am start -W -a android.intent.action.VIEW -d "${MEDIA_URI}" -t audio/mpeg \
-  --grant-read-uri-permission dev.dariondong.sstvpoem/.MainActivity \
-  > screens/mp3-am-start.txt 2>&1 || true
-sleep 20
+if [ -n "${MEDIA_URI}" ]; then
+  adb shell am start -W -a android.intent.action.VIEW -d "${MEDIA_URI}" -t audio/mpeg \
+    --grant-read-uri-permission dev.dariondong.sstvpoem/.MainActivity \
+    > screens/mp3-am-start.txt 2>&1 || true
+else
+  echo "MP3 not indexed in MediaStore; see mp3-scan.txt" > screens/mp3-am-start.txt
+fi
+sleep 25
 shot 22-mp3-decode.png
 capture_ui screens/ui-mp3-decode.xml
 adb shell input tap 675 2280
@@ -726,6 +756,9 @@ sleep 4
 shot 23-mp3-archived.png
 capture_ui screens/ui-mp3-archived.xml
 adb shell dumpsys activity activities > screens/mp3-dumpsys-activity.txt 2>&1 || true
+adb shell content query --user 0 --uri content://media/external/audio/media \
+  --projection _id,_display_name,_data --where "_display_name='sstvpoem_qa_demo.mp3'" \
+  > screens/mp3-final-query.txt 2>&1 || true
 
 # App logcat (only the app process, if it is still alive).
 PID="$(adb shell pidof dev.dariondong.sstvpoem 2>/dev/null | tr -d '\r' || true)"
