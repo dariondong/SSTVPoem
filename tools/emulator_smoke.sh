@@ -585,8 +585,17 @@ if tap_by_text "更换"; then
     sleep 2
     shot 11b-mode-ssdv.png
     capture_ui screens/ui-mode-ssdv.xml
+    # The demo/import links sit below the fold; bring them into view first.
+    adb shell input swipe 540 1800 540 900 400
+    sleep 1
+    shot 11b2-ssdv-scrolled.png
+    capture_ui screens/ui-ssdv-scrolled.xml
     if tap_by_text "播放演示信号"; then
-      sleep 3
+      sleep 2
+      # Back to the top so the live plate is captured with the page title.
+      adb shell input swipe 540 800 540 2000 300
+      adb shell input swipe 540 800 540 2000 300
+      sleep 1
       shot 11c-ssdv-start.png
       capture_ui screens/ui-ssdv-start.xml
       sleep 30

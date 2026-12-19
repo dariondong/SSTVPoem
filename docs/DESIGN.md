@@ -96,10 +96,11 @@ English micro-labels sit next to Chinese headings: `01 / RECEIVER`, `PLATE 01`, 
 
 ### 02 编码 / Encoder
 - Title block: `02 / ENCODER`, `编码`, one line: `把一张图像，交给空气。`
+- Receive mode sheet: `数字 DIGITAL` section holds the receive-only `SSDV · ASRTU-1` row (`9k6 BPSK / CCSDS / 48 kHz · 12 kHz IF`, right label `SSDV`), ahead of `常用`. The encoder's mode sheet never shows it. Selecting SSDV on Receive switches the mode row to `SSDV`; the plate caption becomes `9K6 LIVE / DONE / PARTIAL` instead of a VIS code. `播放演示信号` plays the bundled ASRTU-1 SSDV excerpt at 2× when SSDV is selected.
 - Plate with the prepared image preview (or empty plate with a plus/crop mark and `选择一张图像`). Same keyline/caption system.
 - Actions under plate: `选择图像` (system photo picker), `用测试卡` (bundled) and `编辑图像` (opens the standard canvas editor on the current source image). Below is `编辑记录` plus a count/hint; it opens the saved-edit sheet. 
 - Image fitting row: `留边` / `裁切` plain text options (no pill); `留边` keeps the full image with black bars, `裁切` center-fills the target ratio. Custom composition belongs to the editor: use `编辑图像` → `裁剪`/`旋转` and apply; there is no second framing dialog in the encoder.
-- Mode row opens TX mode sheet (no Auto). Caption shows `320 × 240`, duration and VIS.
+- Mode row opens TX mode sheet (no Auto, no SSDV). Caption shows `320 × 240`, duration and VIS.
 - Output: a row showing current audio output device (`音频输出 · 系统默认` / device name) that opens a bottom sheet to pick output.
 - Primary button: `播放编码音频` / while playing `停止播放`. Show red progress bar and `mm:ss / mm:ss`.
 - Secondary: `导出 WAV` (system share sheet), plus a small honest note: `应用不发射射频；请将音频输出送入电台 MIC，由电台完成发射。`
