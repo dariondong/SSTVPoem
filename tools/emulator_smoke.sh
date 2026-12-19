@@ -530,6 +530,36 @@ else
   echo "share WAV not found by text"
 fi
 
+# SSDV image/packet encoding: the action sits under the WAV controls. Use the
+# default 320x240 / quality 4 / callsign SITVPO, save the .ssdv + embedded JPEG
+# into Download/SITVPoem and verify MediaStore wrote both files.
+sleep 1
+if tap_by_text "SSDV 包 / JPEG"; then
+  sleep 2
+  shot 15b-ssdv-encode-sheet.png
+  capture_ui screens/ui-ssdv-encode-sheet.xml
+  if tap_by_text "保存 .ssdv"; then
+    sleep 6
+    shot 15c-ssdv-encode-saved.png
+    capture_ui screens/ui-ssdv-encode-saved.xml
+    adb shell ls -l /sdcard/Download/SITVPoem > screens/ssdv-encode-dir.txt 2>&1 || true
+    adb shell ls -t /sdcard/Download/SITVPoem/SITVPoem_SSDV_*.ssdv 2>/dev/null | head -1 | tr -d '\r' > screens/ssdv-latest-path.txt || true
+    adb shell ls -t /sdcard/Download/SITVPoem/SITVPoem_SSDV_*.jpg 2>/dev/null | head -1 | tr -d '\r' > screens/ssdv-latest-jpg-path.txt || true
+    if [ -s screens/ssdv-latest-path.txt ]; then
+      adb pull "$(cat screens/ssdv-latest-path.txt)" screens/ 2>/dev/null || true
+    fi
+    if [ -s screens/ssdv-latest-jpg-path.txt ]; then
+      adb pull "$(cat screens/ssdv-latest-jpg-path.txt)" screens/ 2>/dev/null || true
+    fi
+  else
+    echo "save .ssdv not found by text"
+    adb shell input keyevent 4
+    sleep 1
+  fi
+else
+  echo "SSDV encode action not found by text"
+fi
+
 # 04 Settings + scroll down.
 adb shell input tap 945 2280
 sleep 3
