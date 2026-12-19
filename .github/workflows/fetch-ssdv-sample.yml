@@ -23,12 +23,9 @@ jobs:
           test "$got" = 1
           ls -l sample
           file sample/asrtu1_ssdv.ogg
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          ffmpeg -y -i sample/asrtu1_ssdv.ogg -ac 1 -ar 48000 sample/asrtu1_ssdv.wav
-          ffmpeg -y -i sample/asrtu1_ssdv.ogg -ac 2 -ar 48000 sample/asrtu1_ssdv_stereo.wav
           ls -lh sample
       - uses: actions/upload-artifact@v4
         with:
-          name: ssdv-sample
-          path: sample/*
+          name: ssdv-ogg
+          path: sample/asrtu1_ssdv.ogg
           if-no-files-found: error
