@@ -684,6 +684,49 @@ if tap_by_text "编辑记录"; then
   fi
 fi
 
+# External MP3 open: push a 44.1 kHz stereo MP3 (Robot 36 demo) into the device's
+# Music folder, get a content URI, then invoke SSTVpoem via ACTION_VIEW. The app
+# must use its registered intent filters, switch to Receive, decode with
+# MediaCodec, auto-archive the image and show the "已自动保存" state.
+adb push tools/qa/demo_robot36_44100_stereo.mp3 /sdcard/Music/sstvpoem_qa_demo.mp3
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+  -d file:///sdcard/Music/sstvpoem_qa_demo.mp3 >/dev/null 2>&1 || true
+sleep 3
+MEDIA_URI=""
+for _ in $(seq 1 15); do
+  MEDIA_ID="$(adb shell content query --uri content://media/external/audio/media \
+    --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" 2>/dev/null \
+    | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n1 | tr -d '\r')"
+  if [ -n "${MEDIA_ID:-}" ]; then
+    MEDIA_URI="content://media/external/audio/media/${MEDIA_ID}"
+    break
+  fi
+  sleep 2
+done
+if [ -z "${MEDIA_URI}" ]; then
+  # Fallback without the MediaStore scanner: an external-storage DocumentsProvider
+  # URI with an explicit read grant. This still exercises the open-with path.
+  MEDIA_URI="content://com.android.externalstorage.documents/document/primary%3AMusic%2Fsstvpoem_qa_demo.mp3"
+fi
+echo "${MEDIA_URI}" > screens/mp3-open-uri.txt
+adb shell cmd package query-activities -a android.intent.action.VIEW -t audio/mpeg \
+  > screens/mp3-view-resolvers.txt 2>&1 || true
+adb shell cmd package query-activities -a android.intent.action.SEND -t audio/mpeg \
+  > screens/mp3-send-resolvers.txt 2>&1 || true
+adb shell am force-stop dev.dariondong.sstvpoem
+sleep 1
+adb shell am start -W -a android.intent.action.VIEW -d "${MEDIA_URI}" -t audio/mpeg \
+  --grant-read-uri-permission dev.dariondong.sstvpoem/.MainActivity \
+  > screens/mp3-am-start.txt 2>&1 || true
+sleep 20
+shot 22-mp3-decode.png
+capture_ui screens/ui-mp3-decode.xml
+adb shell input tap 675 2280
+sleep 4
+shot 23-mp3-archived.png
+capture_ui screens/ui-mp3-archived.xml
+adb shell dumpsys activity activities > screens/mp3-dumpsys-activity.txt 2>&1 || true
+
 # App logcat (only the app process, if it is still alive).
 PID="$(adb shell pidof dev.dariondong.sstvpoem 2>/dev/null | tr -d '\r' || true)"
 if [ -n "${PID:-}" ]; then
