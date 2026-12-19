@@ -574,13 +574,46 @@ fi
 adb shell input tap 135 2280
 sleep 2
 
-# Open the mode sheet on the receive page.
+# Open the mode sheet on the receive page, select the receive-only SSDV
+# digital mode, and run the bundled ASRTU-1 100 s demo (2x = ~50 s). The clip
+# has no EOI packet, so the receiver finalises one PARTIAL image on EOF.
 if tap_by_text "更换"; then
   sleep 2
   shot 11-mode-sheet.png
   capture_ui screens/ui-mode-sheet.xml
-  adb shell input keyevent 4
-  sleep 1
+  if tap_by_text "SSDV · ASRTU-1"; then
+    sleep 2
+    shot 11b-mode-ssdv.png
+    capture_ui screens/ui-mode-ssdv.xml
+    if tap_by_text "播放演示信号"; then
+      sleep 3
+      shot 11c-ssdv-start.png
+      capture_ui screens/ui-ssdv-start.xml
+      sleep 30
+      shot 11d-ssdv-listening.png
+      capture_ui screens/ui-ssdv-listening.xml
+      sleep 30
+      shot 11e-ssdv-complete.png
+      capture_ui screens/ui-ssdv-complete.xml
+      if tap_by_text "保存图像"; then
+        sleep 2
+        shot 11f-ssdv-saved.png
+        capture_ui screens/ui-ssdv-saved.xml
+      elif tap_by_text "保存当前"; then
+        sleep 2
+        shot 11f-ssdv-saved.png
+        capture_ui screens/ui-ssdv-saved.xml
+      else
+        echo "SSDV save bar action not found"
+      fi
+    else
+      echo "SSDV demo action not found"
+    fi
+  else
+    echo "SSDV mode row not found; closing mode sheet"
+    adb shell input keyevent 4
+    sleep 1
+  fi
 else
   echo "mode row not found by text"
 fi
