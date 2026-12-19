@@ -90,4 +90,23 @@ object SstvNative {
 
     @JvmStatic
     external fun destroyEncoder(handle: Long)
+
+    // ------------------------------------------------------------ SSDV encoder
+
+    /**
+     * Encode a baseline JPEG into standard 256-byte SSDV packets (normal mode,
+     * with Reed-Solomon parity). Returns the packet stream, or null on failure.
+     * [callsign] is truncated to six characters and sanitized by the C encoder.
+     */
+    @JvmStatic
+    external fun encodeSsdvJpeg(
+        jpeg: ByteArray,
+        callsign: String,
+        imageId: Int,
+        quality: Int,
+    ): ByteArray?
+
+    /** Decode a standard 256-byte SSDV packet stream into its JPEG, or null. */
+    @JvmStatic
+    external fun decodeSsdvPackets(packets: ByteArray): ByteArray?
 }

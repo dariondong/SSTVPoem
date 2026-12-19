@@ -53,10 +53,13 @@ import dev.dariondong.sstvpoem.core.ExportUtils
 import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.SettingsStore
 import dev.dariondong.sstvpoem.core.SstvMode
+import dev.dariondong.sstvpoem.core.SstvNative
 import dev.dariondong.sstvpoem.core.TransmitController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -96,6 +99,12 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
     var presetName by remember { mutableStateOf("") }
     var outputDevices by remember { mutableStateOf<List<AudioDeviceOption>>(emptyList()) }
     var exporting by remember { mutableStateOf(false) }
+    var showSsdvSheet by remember { mutableStateOf(false) }
+    var ssdvCallsign by rememberSaveable { mutableStateOf("SITVPO") }
+    var ssdvImageIdText by rememberSaveable { mutableStateOf("1") }
+    var ssdvQuality by rememberSaveable { mutableIntStateOf(4) }
+    var ssdvLarge by rememberSaveable { mutableStateOf(false) }
+    var ssdvBusy by remember { mutableStateOf(false) }
 
     fun hapticTap() {
         if (settings.haptics) {
@@ -320,6 +329,69 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                 hapticTap()
             } else {
                 notice = "保存 WAV 失败，请重试。"
+            }
+        }
+    }
+
+    fun runSsdvExport(share: Boolean) {
+        val src = sourceBitmap ?: return
+        if (ssdvBusy || exporting || tx.playing) return
+        val callsign = ssdvCallsign.uppercase(Locale.ROOT).filter { it.isLetterOrDigit() }.take(6).ifBlank { "SITVPO" }
+        val imageId = ssdvImageIdText.toIntOrNull()?.coerceIn(0, 255) ?: 0
+        val quality = ssdvQuality.coerceIn(0, 7)
+        val targetW = if (ssdvLarge) 640 else 320
+        val targetH = if (ssdvLarge) 480 else 240
+        ssdvBusy = true
+        notice = null
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val target = makeTargetBitmap(src, targetW, targetH, fit = true)
+                    val jpeg = ByteArrayOutputStream().use { out ->
+                        if (!target.compress(Bitmap.CompressFormat.JPEG, 95, out)) {
+                            error("无法压缩 JPEG")
+                        }
+                        out.toByteArray()
+                    }
+                    val packets = SstvNative.encodeSsdvJpeg(jpeg, callsign, imageId, quality)
+                        ?: error("SSDV 编码失败")
+                    val jpg = SstvNative.decodeSsdvPackets(packets)
+                        ?: error("SSDV JPEG 解码失败")
+                    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                    val stamp = System.currentTimeMillis()
+                    val ssdvFile = File(dir, "SITVPoem_SSDV_${imageId}_$stamp.ssdv")
+                    val jpgFile = File(dir, "SITVPoem_SSDV_${imageId}_$stamp.jpg")
+                    ssdvFile.writeBytes(packets)
+                    jpgFile.writeBytes(jpg)
+                    Triple(ssdvFile, jpgFile, packets.size)
+                }
+            }
+            ssdvBusy = false
+            result.onSuccess { (ssdvFile, jpgFile, bytes) ->
+                if (share) {
+                    ExportUtils.shareFile(context, ssdvFile, "application/octet-stream", "分享 SSDV 包")
+                    notice = "SSDV 包已生成 · ${bytes} 字节（${targetW}×${targetH}，呼号 ${callsign}）"
+                    showSsdvSheet = false
+                } else {
+                    val saved = withContext(Dispatchers.IO) {
+                        val p1 = ExportUtils.saveBytesToDownloads(
+                            context, ssdvFile.readBytes(), ssdvFile.name, "application/octet-stream",
+                        )
+                        val p2 = ExportUtils.saveBytesToDownloads(
+                            context, jpgFile.readBytes(), jpgFile.name, "image/jpeg",
+                        )
+                        p1 to p2
+                    }
+                    if (saved.first != null) {
+                        notice = "SSDV 已保存到 ${saved.first}（含 JPEG）"
+                        hapticTap()
+                        showSsdvSheet = false
+                    } else {
+                        notice = "保存 SSDV 失败，请重试。"
+                    }
+                }
+            }.onFailure { t ->
+                notice = "SSDV 编码失败：${t.message ?: "未知错误"}"
             }
         }
     }
@@ -718,6 +790,27 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     )
                 }
 
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextAction(
+                        text = if (ssdvBusy) "正在生成 SSDV…" else "SSDV 包 / JPEG",
+                        onClick = {
+                            stopPlaybackIfNeeded()
+                            showSsdvSheet = true
+                        },
+                        underlined = true,
+                        enabled = sourceBitmap != null && !loadingSource && !ssdvBusy && !exporting && !tx.playing,
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = "通用 SSDV · 256 B 包",
+                        style = PoemType.meta.copy(fontSize = 11.sp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 if (notice != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(notice!!, style = PoemType.meta.copy(color = Muted))
@@ -731,6 +824,108 @@ fun EncodeScreen(modifier: Modifier = Modifier) {
                     style = PoemType.meta.copy(fontSize = 12.sp, lineHeight = 18.sp),
                 )
                 Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        if (showSsdvSheet) {
+            PoemBottomSheet(
+                title = "SSDV 编码",
+                cnLabel = "编码",
+                enLabel = "SSDV",
+                onDismiss = { if (!ssdvBusy) showSsdvSheet = false },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        "把当前图像编成标准 256 字节 SSDV 包（含 Reed-Solomon），可交给 SSDV 接收端或外部工具；同时写出内嵌 JPEG。这是图像/包编码，不含射频调制。",
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    UnderlineField(
+                        label = "呼号 / CALLSIGN",
+                        value = ssdvCallsign,
+                        onValueChange = { raw ->
+                            ssdvCallsign = raw.uppercase(Locale.ROOT)
+                                .filter { it.isLetterOrDigit() }
+                                .take(6)
+                        },
+                        placeholder = "最多 6 位字母数字",
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    UnderlineField(
+                        label = "图像编号 / IMAGE ID",
+                        value = ssdvImageIdText,
+                        onValueChange = { raw ->
+                            ssdvImageIdText = raw.filter { it.isDigit() }.take(3)
+                        },
+                        placeholder = "0–255",
+                        singleLine = true,
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        PixelLabel(cn = "图像尺寸", en = "SIZE")
+                        Spacer(Modifier.weight(1f))
+                        TextAction(
+                            text = "320 × 240",
+                            onClick = { ssdvLarge = false },
+                            color = if (!ssdvLarge) Signal else Muted,
+                            underlined = !ssdvLarge,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        TextAction(
+                            text = "640 × 480",
+                            onClick = { ssdvLarge = true },
+                            color = if (ssdvLarge) Signal else Muted,
+                            underlined = ssdvLarge,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        PixelLabel(cn = "质量", en = "QUALITY")
+                        Spacer(Modifier.width(10.dp))
+                        Text("$ssdvQuality", style = PoemType.modeValue)
+                        Spacer(Modifier.weight(1f))
+                        TextAction(
+                            text = "−",
+                            onClick = { ssdvQuality = (ssdvQuality - 1).coerceIn(0, 7) },
+                            enabled = ssdvQuality > 0,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        TextAction(
+                            text = "+",
+                            onClick = { ssdvQuality = (ssdvQuality + 1).coerceIn(0, 7) },
+                            enabled = ssdvQuality < 7,
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryAction(
+                        text = if (ssdvBusy) "正在生成…" else "保存 .ssdv",
+                        caption = "SAVE PACKETS",
+                        active = false,
+                        enabled = !ssdvBusy && sourceBitmap != null && !exporting && !tx.playing,
+                        onClick = { runSsdvExport(share = false) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextAction(
+                        text = "分享 .ssdv",
+                        onClick = { runSsdvExport(share = true) },
+                        underlined = true,
+                        enabled = !ssdvBusy && sourceBitmap != null && !exporting && !tx.playing,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "SSDV 包保存到 Download/SITVPoem；JPEG 为 SSDV 重建图。图像先按当前源图居中适配到所选尺寸（黑边）。",
+                        style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
 

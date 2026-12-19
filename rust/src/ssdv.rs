@@ -14,7 +14,7 @@
 //! finalises the last image as incomplete.
 
 use std::collections::BTreeMap;
-use std::ffi::c_void;
+use std::ffi::{c_void, CString};
 use std::io::Cursor;
 use std::sync::Mutex;
 
@@ -51,6 +51,105 @@ extern "C" {
         out_cap: usize,
         out_len: *mut usize,
     ) -> i32;
+    fn sitv_ssdv_encode_jpeg(
+        jpeg: *const u8,
+        jpeg_len: usize,
+        callsign: *const std::os::raw::c_char,
+        image_id: i32,
+        quality: i32,
+        packets: *mut u8,
+        out_cap: usize,
+        packets_len: *mut usize,
+        packet_count: *mut i32,
+    ) -> i32;
+    fn sitv_ssdv_decode_normal(
+        packets: *const u8,
+        count: i32,
+        out: *mut u8,
+        out_cap: usize,
+        out_len: *mut usize,
+    ) -> i32;
+}
+
+/// Encode a baseline JPEG into standard 256-byte SSDV packets (normal mode).
+/// Returns the packet stream (a multiple of 256 bytes).
+pub fn encode_ssdv_jpeg(
+    jpeg: &[u8],
+    callsign: &str,
+    image_id: u8,
+    quality: u8,
+) -> Result<Vec<u8>, String> {
+    if jpeg.is_empty() {
+        return Err(String::from("empty JPEG"));
+    }
+    let call = CString::new(callsign).map_err(|_| String::from("invalid callsign"))?;
+    let mut length = 0usize;
+    let mut count = 0i32;
+    // First pass: ask the C encoder for the exact packet-stream size.
+    let rc = unsafe {
+        sitv_ssdv_encode_jpeg(
+            jpeg.as_ptr(),
+            jpeg.len(),
+            call.as_ptr(),
+            i32::from(image_id),
+            i32::from(quality),
+            std::ptr::null_mut(),
+            0,
+            &mut length,
+            &mut count,
+        )
+    };
+    if rc != 0 || length == 0 {
+        return Err(format!("SSDV encode failed ({rc})"));
+    }
+    let mut packets = vec![0u8; length];
+    let mut written = 0usize;
+    let rc = unsafe {
+        sitv_ssdv_encode_jpeg(
+            jpeg.as_ptr(),
+            jpeg.len(),
+            call.as_ptr(),
+            i32::from(image_id),
+            i32::from(quality),
+            packets.as_mut_ptr(),
+            packets.len(),
+            &mut written,
+            if count > 0 {
+                &mut count
+            } else {
+                std::ptr::null_mut()
+            },
+        )
+    };
+    if rc != 0 || written != length {
+        return Err(format!("SSDV encode copy failed ({rc})"));
+    }
+    Ok(packets)
+}
+
+/// Decode a standard 256-byte SSDV packet stream into the embedded baseline
+/// JPEG. Used by tests and by the packet-file import path.
+pub fn decode_ssdv_packets(packets: &[u8]) -> Result<Vec<u8>, String> {
+    if packets.is_empty() || !packets.len().is_multiple_of(256) {
+        return Err(String::from("not a 256-byte SSDV packet stream"));
+    }
+    let count = (packets.len() / 256) as i32;
+    let mut out = vec![0u8; 16 * 1024 * 1024];
+    let mut out_len = 0usize;
+    let rc = unsafe {
+        sitv_ssdv_decode_normal(
+            packets.as_ptr(),
+            count,
+            out.as_mut_ptr(),
+            out.len(),
+            &mut out_len,
+        )
+    };
+    if rc != 0 || out_len == 0 {
+        return Err(format!("SSDV decode failed ({rc})"));
+    }
+    out.truncate(out_len);
+    Ok(out)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

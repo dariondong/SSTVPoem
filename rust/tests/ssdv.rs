@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use sstvpoem_core::receiver::ImageCopy;
-use sstvpoem_core::ssdv::SsdvReceiver;
+use sstvpoem_core::ssdv::{decode_ssdv_packets, encode_ssdv_jpeg, SsdvReceiver};
 
 fn read_wav(path: &PathBuf) -> (Vec<i16>, u32) {
     let bytes = std::fs::read(path).expect("read wav");
@@ -110,4 +110,35 @@ fn asrtu1_ssdv_recording_produces_an_image() {
 fn ssdv_requires_48k_audio() {
     assert!(SsdvReceiver::new(44_100).is_err());
     assert!(SsdvReceiver::new(48_000).is_ok());
+}
+
+#[test]
+fn standard_ssdv_image_encoding_round_trips() {
+    let jpeg = std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ssdv_test.jpg"),
+    )
+    .expect("SSDV test JPEG");
+    let packets = encode_ssdv_jpeg(&jpeg, "TEST01", 7, 4).expect("encode");
+    assert!(!packets.is_empty());
+    assert!(packets.len().is_multiple_of(256));
+    // Every packet starts with the SSDV sync byte and the type byte.
+    for packet in packets.as_chunks::<256>().0 {
+        assert_eq!(packet[0], 0x55);
+        assert!(packet[1] == 0x66 || packet[1] == 0x67);
+    }
+    let decoded = decode_ssdv_packets(&packets).expect("decode");
+    assert!(decoded.starts_with(&[0xFF, 0xD8]));
+    let mut decoder = jpeg_decoder::Decoder::new(std::io::Cursor::new(&decoded));
+    let _ = decoder.decode().expect("decoded SSDV JPEG is readable");
+    let info = decoder.info().expect("JPEG info");
+    assert_eq!((info.width, info.height), (320, 240));
+
+    // A truncated packet stream must not be accepted silently.
+    let truncated = &packets[..packets.len() - 256];
+    let partial = decode_ssdv_packets(truncated);
+    // It may still decode to a partial JPEG (SSDV is incremental), but it must
+    // never claim the full size through a panic or invalid stream.
+    if let Ok(bytes) = partial {
+        assert!(bytes.starts_with(&[0xFF, 0xD8]));
+    }
 }

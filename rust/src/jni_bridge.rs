@@ -12,15 +12,15 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use jni::objects::{JClass, JIntArray, JShortArray};
-use jni::sys::{jint, jlong, jstring};
+use jni::objects::{JByteArray, JClass, JIntArray, JShortArray, JString};
+use jni::sys::{jbyteArray, jint, jlong, jstring};
 use jni::JNIEnv;
 
 use crate::encoder::{Encoder, EncoderHandle};
 use crate::mode::transmit_mode_from_id;
 use crate::receiver::{error_status_json, ImageCopy, Receiver};
 use crate::registry::{self, ReceiverHandle};
-use crate::ssdv::SsdvReceiver;
+use crate::ssdv::{decode_ssdv_packets, encode_ssdv_jpeg, SsdvReceiver};
 
 /// Run `body`, turning any panic into `default`. Nothing unwinds into the JVM.
 fn catch_or<T>(default: T, body: impl FnOnce() -> T) -> T {
@@ -343,4 +343,63 @@ pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_destroyEncod
             encoder.shutdown();
         }
     });
+}
+
+// ---------------------------------------------------------------------------
+// SSDV image/packet encoding (normal 256-byte SSDV packets)
+// ---------------------------------------------------------------------------
+
+/// `encodeSsdvJpeg(jpeg: ByteArray, callsign: String, imageId: Int, quality: Int):
+/// ByteArray?` — standard SSDV packets. Null on invalid input or encoder error.
+#[no_mangle]
+pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_encodeSsdvJpeg<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    jpeg: JByteArray<'local>,
+    callsign: JString<'local>,
+    image_id: jint,
+    quality: jint,
+) -> jbyteArray {
+    catch_or(std::ptr::null_mut(), || {
+        let jpeg = match env.convert_byte_array(&jpeg) {
+            Ok(bytes) => bytes,
+            Err(_) => return std::ptr::null_mut(),
+        };
+        let callsign: String = match env.get_string(&callsign) {
+            Ok(value) => value.into(),
+            Err(_) => return std::ptr::null_mut(),
+        };
+        let image_id = image_id.clamp(0, 255) as u8;
+        let quality = quality.clamp(0, 7) as u8;
+        match encode_ssdv_jpeg(&jpeg, &callsign, image_id, quality) {
+            Ok(packets) => match env.byte_array_from_slice(&packets) {
+                Ok(array) => array.into_raw(),
+                Err(_) => std::ptr::null_mut(),
+            },
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
+}
+
+/// `decodeSsdvPackets(packets: ByteArray): ByteArray?` — decode a standard
+/// 256-byte SSDV packet stream into its embedded baseline JPEG.
+#[no_mangle]
+pub extern "system" fn Java_dev_dariondong_sstvpoem_core_SstvNative_decodeSsdvPackets<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    packets: JByteArray<'local>,
+) -> jbyteArray {
+    catch_or(std::ptr::null_mut(), || {
+        let packets = match env.convert_byte_array(&packets) {
+            Ok(bytes) => bytes,
+            Err(_) => return std::ptr::null_mut(),
+        };
+        match decode_ssdv_packets(&packets) {
+            Ok(jpeg) => match env.byte_array_from_slice(&jpeg) {
+                Ok(array) => array.into_raw(),
+                Err(_) => std::ptr::null_mut(),
+            },
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
