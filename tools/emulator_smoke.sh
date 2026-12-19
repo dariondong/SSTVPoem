@@ -137,20 +137,21 @@ if tap_by_text "点按查看"; then
     sleep 2
     shot 07b-editor.png
     capture_ui screens/ui-editor.xml
-    # Standard canvas: add text through the sheet, then drag the selected object.
+    # Standard canvas: inline text input (no modal sheet), then drag the
+    # selected object with its handles.
     if tap_by_text "文字"; then
       sleep 2
-      shot 07b1-editor-textsheet.png
-      capture_ui screens/ui-editor-textsheet.xml
+      shot 07b1-editor-text-input.png
+      capture_ui screens/ui-editor-text-input.xml
       if tap_by_text "输入文字"; then
         sleep 1
       fi
       adb shell input text "73"
       sleep 1
-      adb shell input keyevent 4
-      sleep 1
-      if tap_by_text "确定"; then
+      if tap_by_text "完成"; then
         sleep 2
+      else
+        echo "inline text done button not found"
       fi
       shot 07c-editor-text.png
       capture_ui screens/ui-editor-text.xml
@@ -183,7 +184,7 @@ if tap_by_text "点按查看"; then
       else
         echo "editor arrow tool not found"
       fi
-      if tap_by_text "画笔"; then
+      if tap_by_text "涂鸦"; then
         sleep 1
         adb shell input swipe 280 1400 760 1300 600
         sleep 2
@@ -232,6 +233,22 @@ if tap_by_text "录音"; then
   sleep 2
   shot 06b-recordings.png
   capture_ui screens/ui-recordings.xml
+  # Weak-signal path: choose a fixed mode (manual line-sync decode) for
+  # playback, clip and fast decode instead of relying on Auto/VIS.
+  if tap_by_text "更换"; then
+    sleep 2
+    shot 06b0-decode-mode.png
+    capture_ui screens/ui-decode-mode.xml
+    if tap_by_text "Robot 36"; then
+      sleep 2
+      shot 06b0b-decode-mode-robot36.png
+      capture_ui screens/ui-decode-mode-robot36.xml
+    else
+      echo "Robot 36 decode mode not found"
+    fi
+  else
+    echo "decode mode change action not found"
+  fi
   # Export the recording WAV into Download/SSTVPoem, then decode a range.
   if tap_by_text "导出"; then
     sleep 4
@@ -240,6 +257,16 @@ if tap_by_text "录音"; then
     adb shell ls -l /sdcard/Download/SSTVPoem > screens/recording-export-dir.txt 2>&1 || true
   else
     echo "recording export action not found"
+  fi
+  # Recording share: FileProvider must accept files/recordings/*.wav.
+  if tap_by_text "分享"; then
+    sleep 2
+    shot 06b1b-recording-share.png
+    capture_ui screens/ui-recording-share.xml
+    adb shell input keyevent 4
+    sleep 1
+  else
+    echo "recording share action not found"
   fi
   if tap_by_text "选段解码"; then
     sleep 2
@@ -272,6 +299,26 @@ if tap_by_text "录音"; then
     sleep 7
     shot 06d-fast-complete.png
     capture_ui screens/ui-fast-complete.xml
+    # The session gallery keeps a completed image after the decoder moves on.
+    # Scroll to the "本次接收" row and open it.
+    gallery_opened=0
+    for _ in 1 2 3; do
+      if tap_by_text "查看"; then
+        gallery_opened=1
+        break
+      fi
+      adb shell input swipe 540 1900 540 800 300
+      sleep 1
+    done
+    if [ "${gallery_opened}" = "1" ]; then
+      sleep 2
+      shot 06d1-session-gallery.png
+      capture_ui screens/ui-session-gallery.xml
+      adb shell input keyevent 4
+      sleep 1
+    else
+      echo "session gallery entry not found"
+    fi
     # Back to Archive → 录音 for the paced 2× replay path.
     adb shell input tap 675 2280
     sleep 2
