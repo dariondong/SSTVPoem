@@ -16,6 +16,8 @@ data class RecordingItem(
     val sizeBytes: Long,
     val sampleRate: Int,
     val source: String,
+    /** Receive mode used by the session: 0 = Auto/VIS, 1..18 = a fixed mode. */
+    val modeId: Int = 0,
 )
 
 /**
@@ -65,6 +67,7 @@ object RecordingStore {
                         sizeBytes = file.length(),
                         sampleRate = header.sampleRate,
                         source = if (file.name.startsWith("dm_")) "DEMO" else "RX",
+                        modeId = readMode(file),
                     )
                 } catch (t: Throwable) {
                     // Not a usable WAV: ignore rather than breaking the whole list.
@@ -77,8 +80,30 @@ object RecordingStore {
 
     fun delete(context: Context, item: RecordingItem) {
         runCatching { item.file.delete() }
+        runCatching { modeFile(item.file).delete() }
         refresh(context)
     }
+
+    /**
+     * Persist the decode mode for a recording. Called when a clip decode picks
+     * a mode other than the inherited one, so later fast/replay use the same
+     * choice without an always-visible mode selector.
+     */
+    fun setMode(context: Context, fileName: String, modeId: Int) {
+        val file = File(directory(context.applicationContext), fileName)
+        if (!file.isFile) return
+        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 18).toString()) }
+        refresh(context)
+    }
+
+    internal fun writeMode(file: File, modeId: Int) {
+        runCatching { modeFile(file).writeText(modeId.coerceIn(0, 18).toString()) }
+    }
+
+    private fun readMode(wav: File): Int =
+        runCatching { modeFile(wav).readText().trim().toInt() }.getOrDefault(0).coerceIn(0, 18)
+
+    private fun modeFile(wav: File): File = File(wav.parentFile, "${wav.name}.mode")
 
     fun clear(context: Context) {
         val dir = directory(context.applicationContext)
@@ -167,7 +192,7 @@ class SessionRecorder internal constructor(
      * least one image; otherwise the partial file is deleted. Refreshes
      * [RecordingStore] after renaming the finished WAV.
      */
-    fun close(keep: Boolean) {
+    fun close(keep: Boolean, modeId: Int = 0) {
         val keepIt: Boolean
         val finalised: Boolean
         synchronized(lock) {
@@ -206,6 +231,9 @@ class SessionRecorder internal constructor(
             }
         }
         if (keepIt) {
+            // A recording remembers the receive mode of its session, so the
+            // archive can decode it without asking for a mode every time.
+            runCatching { RecordingStore.writeMode(finalFile, modeId) }
             RecordingStore.refresh(appContext)
         }
     }

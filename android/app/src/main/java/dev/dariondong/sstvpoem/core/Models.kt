@@ -92,8 +92,6 @@ data class AppSettings(
     val encodeModeId: Int = 6,
     val encodeUseFit: Boolean = true,
     val encodePresets: List<EncodePreset> = emptyList(),
-    /** Playback/fast/clip decode mode: 0 = Auto/VIS, 1..18 = fixed mode (weak-vis satellite use). */
-    val decodeModeId: Int = 0,
 )
 
 /** A saved encoder configuration: mode + framing + audio output. */

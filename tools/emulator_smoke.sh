@@ -233,22 +233,6 @@ if tap_by_text "录音"; then
   sleep 2
   shot 06b-recordings.png
   capture_ui screens/ui-recordings.xml
-  # Weak-signal path: choose a fixed mode (manual line-sync decode) for
-  # playback, clip and fast decode instead of relying on Auto/VIS.
-  if tap_by_text "更换"; then
-    sleep 2
-    shot 06b0-decode-mode.png
-    capture_ui screens/ui-decode-mode.xml
-    if tap_by_text "Robot 36"; then
-      sleep 2
-      shot 06b0b-decode-mode-robot36.png
-      capture_ui screens/ui-decode-mode-robot36.xml
-    else
-      echo "Robot 36 decode mode not found"
-    fi
-  else
-    echo "decode mode change action not found"
-  fi
   # Export the recording WAV into Download/SSTVPoem, then decode a range.
   if tap_by_text "导出"; then
     sleep 4
@@ -272,6 +256,22 @@ if tap_by_text "录音"; then
     sleep 2
     shot 06b2-clip-sheet.png
     capture_ui screens/ui-clip-sheet.xml
+    # The recording inherits the receive mode; for this pass, choose a fixed
+    # mode in the clip sheet. The choice is remembered for later fast/replay.
+    if tap_by_text "更换"; then
+      sleep 2
+      shot 06b1c-clip-mode.png
+      capture_ui screens/ui-clip-mode.xml
+      if tap_by_text "Robot 36"; then
+        sleep 2
+      else
+        echo "Robot 36 clip mode not found"
+      fi
+    else
+      echo "clip mode change action not found"
+    fi
+    shot 06b1d-clip-mode-robot36.png
+    capture_ui screens/ui-clip-mode-robot36.xml
     if tap_by_text "全选"; then
       sleep 1
     fi
@@ -284,11 +284,14 @@ if tap_by_text "录音"; then
     else
       echo "clip decode action not found"
     fi
-    # Return to Archive → 录音 for the full-range fast decode path.
+    # Return to Archive → 录音 for the full-range fast decode path. The
+    # recording's chosen mode was persisted, so the row should now show it.
     adb shell input tap 675 2280
     sleep 2
     if tap_by_text "录音"; then
       sleep 2
+      shot 06b4b-recordings-mode.png
+      capture_ui screens/ui-recordings-mode.xml
     fi
   else
     echo "clip decode action not found"
@@ -382,6 +385,35 @@ else
   echo "preset entry not found"
 fi
 
+# Framing crop/zoom: gallery and test-card images get a fixed-aspect crop
+# window with pinch/pan; explicitly zoom in, drag, then apply and clear it.
+if tap_by_text "裁剪/缩放"; then
+  sleep 2
+  shot 08f1-framing.png
+  capture_ui screens/ui-framing.xml
+  if tap_by_text "放大"; then
+    sleep 1
+  fi
+  adb shell input swipe 540 1200 400 1350 500
+  sleep 1
+  shot 08f2-framing-zoom.png
+  capture_ui screens/ui-framing-zoom.xml
+  if tap_by_text "应用取景"; then
+    sleep 3
+    shot 08f3-framing-applied.png
+    capture_ui screens/ui-framing-applied.xml
+  else
+    echo "framing apply action not found"
+  fi
+  # Clear custom framing again so later preset/edit checks start from the
+  # default framing.
+  if tap_by_text "留边"; then
+    sleep 1
+  fi
+else
+  echo "framing crop/zoom action not found"
+fi
+
 # Save an editable encode project, reopen it via the same button, then via
 # the saved-edits sheet. The text layer must still be editable.
 if tap_by_text "编辑图像"; then
@@ -394,10 +426,10 @@ if tap_by_text "编辑图像"; then
     fi
     adb shell input text "CQ"
     sleep 1
-    adb shell input keyevent 4
-    sleep 1
-    if tap_by_text "确定"; then
+    if tap_by_text "完成"; then
       sleep 2
+    else
+      echo "inline text done button not found (encode editor)"
     fi
     if tap_by_text "用于编码"; then
       sleep 3

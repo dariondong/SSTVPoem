@@ -51,7 +51,6 @@ import dev.dariondong.sstvpoem.core.ModeCatalog
 import dev.dariondong.sstvpoem.core.ReceiverController
 import dev.dariondong.sstvpoem.core.RecordingItem
 import dev.dariondong.sstvpoem.core.RecordingStore
-import dev.dariondong.sstvpoem.core.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,10 +72,8 @@ fun ArchiveScreen(
     val context = LocalContext.current
     val items by ArchiveStore.items.collectAsStateWithLifecycle()
     val recordings by RecordingStore.items.collectAsStateWithLifecycle()
-    val settings by SettingsStore.settings.collectAsStateWithLifecycle()
-    val decodeModeId = settings.decodeModeId
-    val decodeModeLabel = if (decodeModeId == 0) "自动识别 · VIS" else ModeCatalog.name(decodeModeId)
     var showDecodeModeSheet by remember { mutableStateOf(false) }
+    var clipModeId by remember { mutableStateOf(0) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var recordingsMode by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteRecording by remember { mutableStateOf<RecordingItem?>(null) }
@@ -105,7 +102,7 @@ fun ArchiveScreen(
         ExportUtils.shareFile(context, item.file, "audio/wav", "分享 SSTV 录音")
     }
 
-    fun decodeClip(item: RecordingItem, startMs: Long, endMs: Long) {
+    fun decodeClip(item: RecordingItem, startMs: Long, endMs: Long, modeId: Int) {
         coroutineScope.launch {
             val trimmed = withContext(Dispatchers.IO) {
                 runCatching { AudioClip.trimToCache(context.applicationContext, item.file, startMs, endMs) }.getOrNull()
@@ -114,7 +111,7 @@ fun ArchiveScreen(
                 recordingNotice = "无法生成选区 WAV，请调整范围后重试。"
             } else {
                 clipRecording = null
-                ReceiverController.startFastDecode(context, trimmed, decodeModeId)
+                ReceiverController.startFastDecode(context, trimmed, modeId)
                 onGoReceive()
             }
         }
@@ -127,7 +124,11 @@ fun ArchiveScreen(
                 runCatching { AudioImport.importWav(context, uri) }
             }
             result.onSuccess { file ->
-                ReceiverController.startFastDecode(context, file, decodeModeId)
+                // No recording metadata for an imported WAV: follow the
+                // current manual RX mode, otherwise Auto/VIS.
+                val rx = ReceiverController.state.value
+                val mode = if (!rx.auto && rx.modeId in 1..18) rx.modeId else 0
+                ReceiverController.startFastDecode(context, file, mode)
                 onGoReceive()
             }.onFailure { t ->
                 importError = t.message ?: "无法读取音频文件。"
@@ -198,31 +199,6 @@ fun ArchiveScreen(
             }
 
             if (recordingsMode) {
-                item(key = "rec-decode-mode") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            PixelLabel(cn = "解码模式", en = "DECODE MODE")
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = decodeModeLabel,
-                                style = PoemType.listTitle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            TextAction(
-                                text = "更换",
-                                onClick = { showDecodeModeSheet = true },
-                                underlined = true,
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "卫星弱信号/没有 VIS 时选具体模式；快速解码、回放、选段解码和导入都按它。",
-                            style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 16.sp),
-                        )
-                    }
-                }
                 item(key = "rec-file") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,7 +241,7 @@ fun ArchiveScreen(
                 }
                 item(key = "rec-intro") {
                     Text(
-                        text = "守听/演示音频按设置自动记录；可全速解码或 2× 回放，图像在接收页保存。",
+                        text = "守听/演示音频按设置自动记录，并记住接收模式；可全速解码或 2× 回放，图像在接收页保存。",
                         style = PoemType.meta.copy(fontSize = 11.sp, lineHeight = 17.sp),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
@@ -282,14 +258,17 @@ fun ArchiveScreen(
                         RecordingRow(
                             item = recording,
                             onFast = {
-                                ReceiverController.startFastDecode(context, recording.file, decodeModeId)
+                                ReceiverController.startFastDecode(context, recording.file, recording.modeId)
                                 onGoReceive()
                             },
                             onReplay = {
-                                ReceiverController.startReplay(context, recording.file, decodeModeId)
+                                ReceiverController.startReplay(context, recording.file, recording.modeId)
                                 onGoReceive()
                             },
-                            onClip = { clipRecording = recording },
+                            onClip = {
+                                clipModeId = recording.modeId
+                                clipRecording = recording
+                            },
                             onExport = { exportRecording(recording) },
                             onShare = { shareRecording(recording) },
                             onDelete = { pendingDeleteRecording = recording },
@@ -403,20 +382,21 @@ fun ArchiveScreen(
         clipRecording?.let { recording ->
             AudioClipSheet(
                 recording = recording,
-                decodeModeId = decodeModeId,
+                decodeModeId = clipModeId,
                 onPickMode = { showDecodeModeSheet = true },
                 onDismiss = { clipRecording = null },
-                onDecode = { startMs, endMs -> decodeClip(recording, startMs, endMs) },
+                onDecode = { startMs, endMs -> decodeClip(recording, startMs, endMs, clipModeId) },
             )
         }
 
         if (showDecodeModeSheet) {
             ModePickerSheet(
-                selectedModeId = decodeModeId,
+                selectedModeId = clipModeId,
                 allowAuto = true,
                 title = "解码模式",
                 onSelect = { id ->
-                    SettingsStore.setDecodeModeId(context, id)
+                    clipModeId = id
+                    clipRecording?.let { RecordingStore.setMode(context, it.fileName, id) }
                     showDecodeModeSheet = false
                 },
                 onDismiss = { showDecodeModeSheet = false },
@@ -462,7 +442,15 @@ private fun RecordingRow(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "${clockStamp(item.durationMs)} · ${formatBytes(item.sizeBytes)} · ${if (item.source == "DEMO") "演示" else "守听"}",
+                    text = buildString {
+                        append(clockStamp(item.durationMs))
+                        append(" · ")
+                        append(formatBytes(item.sizeBytes))
+                        append(" · ")
+                        append(if (item.source == "DEMO") "演示" else "守听")
+                        append(" · ")
+                        append(if (item.modeId == 0) "自动 VIS" else ModeCatalog.name(item.modeId))
+                    },
                     style = PoemType.listSubtitle.copy(fontSize = 11.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

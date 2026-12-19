@@ -944,7 +944,7 @@ object ReceiverController {
         val recorder = session.recorder
         session.recorder = null
         if (recorder != null) {
-            runCatching { recorder.close(keep = alwaysKeep || session.sawImage) }
+            runCatching { recorder.close(keep = alwaysKeep || session.sawImage, modeId = session.modeId) }
         }
     }
 

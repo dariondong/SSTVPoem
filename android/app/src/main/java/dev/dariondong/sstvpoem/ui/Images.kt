@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.util.LruCache
@@ -98,14 +99,14 @@ fun makeTargetBitmap(
     if (sw <= 0f || sh <= 0f || width <= 0 || height <= 0) return out
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     if (crop != null && crop.width > 0f && crop.height > 0f) {
-        val left = (crop.left * sw).coerceIn(0f, sw)
-        val top = (crop.top * sh).coerceIn(0f, sh)
-        val right = ((crop.left + crop.width) * sw).coerceIn(left, sw)
-        val bottom = ((crop.top + crop.height) * sh).coerceIn(top, sh)
-        if (right - left > 0.5f && bottom - top > 0.5f) {
+        val left = (crop.left * sw).toInt().coerceIn(0, source.width)
+        val top = (crop.top * sh).toInt().coerceIn(0, source.height)
+        val right = ((crop.left + crop.width) * sw).toInt().coerceIn(left, source.width)
+        val bottom = ((crop.top + crop.height) * sh).toInt().coerceIn(top, source.height)
+        if (right - left >= 2 && bottom - top >= 2) {
             canvas.drawBitmap(
                 source,
-                RectF(left, top, right, bottom),
+                Rect(left, top, right, bottom),
                 RectF(0f, 0f, width.toFloat(), height.toFloat()),
                 paint,
             )
