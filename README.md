@@ -32,6 +32,10 @@ SSTVpoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Receive idle](docs/screenshots/receive.png) | ![Receive decoding](docs/screenshots/receive-live.png) | ![Receive complete](docs/screenshots/receive-complete.png) |
 
+| 系统“打开方式” MP3 · 自动解码 | 解码后自动存入档案 |
+|---|---|
+| ![MP3 open decode](docs/screenshots/mp3-decode.png) | ![MP3 auto archived](docs/screenshots/mp3-archived.png) |
+
 | 编码 | 编码 · 播放 | 档案（完整 + 途中保存） |
 |---|---|---|
 | ![Encode](docs/screenshots/encode.png) | ![Encode playing](docs/screenshots/encode-playing.png) | ![Archive](docs/screenshots/archive.png) |
@@ -287,6 +291,12 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 - 录音导出 / 选段解码 / VIS 切帧（v0.7.0 候选包）：`档案 → 录音` 点 `导出` 后列表浮出 `已导出到 Download/SSTVpoem/dm_<时间>_48000.wav`，`adb shell ls -l /sdcard/Download/SSTVpoem` 列出 3.6 MB 的原始录音 WAV；`选段解码` 打开带双柄的波形（显示 `00:00 / 选区 00:37 / 00:37`），`解码选区` 按钮完整显示在手势条上方；`全选` → `解码选区` 后回到接收页，Robot 36 解出 `DONE / 100%`（来源“音频文件”）；此前 `快速解码`、`回放 2×`、守听录音、标准画布、编码预设/编辑记录/保存 WAV 与关于页更新检查保持通过；无崩溃。Rust 侧 VIS 边界测试（截断 A + B、手动中途切入、自动中途切入、接收端双图保留；v0.8.0 又加入损坏 VIS 的手动软前导切帧）与全部原测试通过。
 - 编码预设与 WAV 保存（v0.6.0 同轮 QA）：保存两套预设（留边、裁切各一套）；切到裁切后点 `预设 1` 恢复留边；冷启动后 `Robot 36`、`留边` 与两套预设仍在。`保存 WAV` 后界面显示 `WAV 已保存到 Download/SSTVpoem/...`，`adb shell ls -l /sdcard/Download/SSTVpoem` 显示约 3.6 MB 的 WAV；`分享 WAV` 调起系统分享面板；TX 播放/停止正常。
 - 弱 VIS / 手动解码 / 会话图库 / 分享 / 编辑器（v0.8.0 候选包）：`档案 → 录音` 的 `更换` 打开解码模式弹层并选中 `Robot 36`（顶部显示 `解码模式 · Robot 36`；**v0.9.0 已移除这个档案顶部选择器，改为录音继承接收模式**）；`导出` 后 `分享` 调起系统 Quick Share 面板（此前 FileProvider 未放行 `files/recordings`，分享无反应）；`选段解码` 弹层显示 `解码模式 · Robot 36`，`解码选区` 按钮完整可见；全速/选段/2× 回放均以手动模式解出 Robot 36（`DONE / 100%`，来源“音频文件/录音回放”）；快速解码后的接收页出现 `本次接收 1 张 · 查看`，图库显示 `1 / 1 · Robot 36 · 完整 · 00:36 · 音频文件` 并可 `保存`；编辑器 `文字` 改为原地输入、键盘上方输入 `73`、`完成` 后选中文字并拖动/缩放、画箭头/涂鸦、`撤销`/`重做`、`存为新档案` 全部通过；无崩溃。Rust 端新增 `manual_mode_soft_preamble_cuts_when_next_vis_is_unreadable`，损坏 VIS 码位时手动模式仍在前导处切开 A 并解出 B；12 项 e2e + 编码测试全过，`cargo fmt --check` / `clippy -D warnings` 通过。
+- SSTVpoem 回退 + 系统 MP3（v0.13.0 候选包）：
+  - 品牌/应用名回到 `SSTVpoem`：masthead、关于页、通知、测试卡、导出/相册目录、测试卡与 Robot 36 演示 WAV 全部重建；SSDV/数字模式、C 库、素材、模式 21 与相关 UI 全部从当前代码删除，模式表只有 20 个模拟模式。
+  - 系统“打开方式”：把 44.1 kHz 立体声 Robot 36 MP3 推入 `/sdcard/Music` 并索引；`cmd package query-activities -a android.intent.action.VIEW -t audio/mpeg` 可解析到 `dev.dariondong.sstvpoem/.MainActivity`，`SEND` 同样包含；`am start` 冷启动接收 MediaStore URI。
+  - 导入日志：`MediaExtractor track mime=audio/mpeg track=0` → `MediaCodec decode start rate=44100 channels=2` → `decode done rate=44100 channels=2 pcm=3326022 encoding=2` → `importAudio OK file=3326066 bytes`；随后 Robot 36 全速解出 `VIS 08 · DONE`，接收页底部 `已自动保存`，来源 `Robot 36 · 音频文件`，档案从 3 张增至 4 张（第 4 张为 MP3 解码结果）。截图见 `mp3-decode.png` / `mp3-archived.png`。
+  - `READ_MEDIA_AUDIO` 为可选项（不在运行时弹窗）；本次 QA 通过 `pm grant` 授权，`am start` 未依赖 shell 侧的 URI grant。截图见 `mp3-decode.png` / `mp3-archived.png`。
+  - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --release` 通过（15 单元 + 13 e2e + 6 编码器）；Android CI 四 APK 构建通过；原有 SSTV 接收、编辑器、档案、WAV/分享、设置、关于页回归通过；无崩溃。
 - SSTVpoem 品牌 / 统一画布 / Martin M3/M4（v0.10.0 候选包）：
   - 品牌：masthead `SSTVPOEM`、关于页 `SSTVPOEM / SLOW SCAN TELEVISION · 接收与编码`、通知 `正在守听 SSTV`、内置测试卡（`SSTVPOEM / CQ CQ CQ DE SSTVPOEM / 慢扫描电视 / SLOW SCAN TELEVISION`）与演示 WAV 全部换新；测试卡解码、档案详情、录音导出目录 `Download/SSTVpoem` 与 `Pictures/SSTVpoem` 均正常。
   - 编辑器：`文字` 原地输入 `73` → 选中后四角缩放、拖动移动、拖动顶部圆形手柄旋转（截图见 `editor-text-rotated.png`）；`+` 到 125% 后 `适应`；箭头、涂鸦、撤销、重做；`橡皮` 点中箭头后箭头消失、涂鸦保留；`旋转` 弹层选择 `向右旋转 90°` 后标注压平进底图；`裁剪` 选 `1:1` 显示 `保留 100% × 75%`，应用后回到编辑器并可 `存为新档案`；新档案来源为 `图像编辑`，原图保留；无崩溃。
@@ -303,6 +313,7 @@ AudioTrack (48 kHz)  /  WAV export (RIFF PCM16 mono)
 ## 已知限制
 
 - 不发射射频，不控制 PTT，不连接电台 CAT；只处理音频。
+- Manifest 声明可选的 `READ_MEDIA_AUDIO`（不弹窗），用于其他 App 未附带 URI grant 时读取 MediaStore 里的 MP3；普通“打开方式/分享”仍走系统 URI 授权。
 - 可解码麦克风输入、内置演示信号、录音回放、快速解码、录音选段解码，以及从本机导入的 PCM16 WAV 和 MP3（平台 MediaCodec 解码；44.1 kHz 不重采样、立体声下混为单声道）。AAC/M4A/OGG 等其他压缩格式暂不支持。编码可以保存/分享 WAV。
 - 自动模式始终依赖有效 VIS：中途切入时第一张没有 VIS，会被跳过并等待下一张完整图；若发射端完全不发 VIS，自动模式无法解析。手动模式可锁定已知模式，VIS 码位损坏但 VOX/leader/break/leader 起始位前导仍在时可软切帧；如果连前导也没有，只能按行同步连续解码，无法保证中途切入的行位置与帧边界。要让残缺第一张进入“本次接收”，请用手动模式（自动模式拿不到第一张的模式）。
 - 录音继承的是**会话结束时的接收模式**；如果在一个录音会话中途切换模式，整段只会按最后选定的模式快速解码/回放。`选段解码` 可单独改模式并写回录音；旧录音没有模式侧车文件时按自动 VIS 处理。`选择音频`（WAV/MP3）导入跟随当前手动 RX 模式（没有则自动），没有独立的模式选择器。
