@@ -733,8 +733,11 @@ for _ in $(seq 1 20); do
   # where avoids that parsing trap entirely.
   AUDIO_ROWS="$(adb shell content query --user 0 --uri content://media/external/audio/media 2>&1)"
   echo "${AUDIO_ROWS}" >> screens/mp3-query.txt
-  MEDIA_ID="$(echo "${AUDIO_ROWS}" | grep 'sstvpoem_qa_demo.mp3' \
-    | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n1 | tr -d '\r')"
+  # The row also contains bucket_id=/artist_id=/album_id=; match only the
+  # standalone `_id=` field (space or comma before it), never the suffix of
+  # another column. (The previous greedy pattern picked bucket_id.)
+  MP3_ROW="$(echo "${AUDIO_ROWS}" | grep 'sstvpoem_qa_demo.mp3' | head -n1)"
+  MEDIA_ID="$(echo "${MP3_ROW}" | grep -oE ' _id=[0-9]+' | head -n1 | cut -d= -f2 | tr -d '\r')"
   if [ -n "${MEDIA_ID:-}" ]; then
     MEDIA_URI="content://media/external/audio/media/${MEDIA_ID}"
     break
