@@ -148,9 +148,12 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     val pendingAudioUri by PendingAudioOpen.uri.collectAsStateWithLifecycle()
     LaunchedEffect(pendingAudioUri) {
         val uri = pendingAudioUri ?: return@LaunchedEffect
+        // Launch the import BEFORE clearing the pending URI: consume() makes the
+        // StateFlow null, which recomposes and cancels this effect. The import
+        // itself runs in rememberCoroutineScope, so it survives the cancellation.
+        importAudio(uri, external = true)
         PendingAudioOpen.consume(uri)
         scrollState.animateScrollTo(0)
-        importAudio(uri, external = true)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
