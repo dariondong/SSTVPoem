@@ -723,9 +723,13 @@ rm -f screens/mp3-query.txt
 sleep 3
 MEDIA_URI=""
 for _ in $(seq 1 20); do
-  MEDIA_ID="$(adb shell content query --user 0 --uri content://media/external/audio/media \
-    --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" 2>&1 \
-    | tee -a screens/mp3-query.txt \
+  # Fetch the whole (small, emulator-clean) audio collection and pick our row.
+  # Passing a quoted --where through `adb shell` is unreliable: the device shell
+  # strips the quotes and MediaProvider rejects the bare token. No projection /
+  # where avoids that parsing trap entirely.
+  AUDIO_ROWS="$(adb shell content query --user 0 --uri content://media/external/audio/media 2>&1)"
+  echo "${AUDIO_ROWS}" >> screens/mp3-query.txt
+  MEDIA_ID="$(echo "${AUDIO_ROWS}" | grep 'sstvpoem_qa_demo.mp3' \
     | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n1 | tr -d '\r')"
   if [ -n "${MEDIA_ID:-}" ]; then
     MEDIA_URI="content://media/external/audio/media/${MEDIA_ID}"
@@ -763,7 +767,6 @@ shot 23-mp3-archived.png
 capture_ui screens/ui-mp3-archived.xml
 adb shell dumpsys activity activities > screens/mp3-dumpsys-activity.txt 2>&1 || true
 adb shell content query --user 0 --uri content://media/external/audio/media \
-  --projection _id --where "_display_name='sstvpoem_qa_demo.mp3'" \
   > screens/mp3-final-query.txt 2>&1 || true
 
 # App logcat (only the app process, if it is still alive).
