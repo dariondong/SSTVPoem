@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -114,12 +115,14 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     }
 
     fun importAudio(uri: Uri, external: Boolean = false) {
+        Log.i("SSTVpoemImport", "importAudio start uri=$uri external=$external")
         importError = null
         coroutineScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { AudioImport.importAudio(context, uri) }
             }
             result.onSuccess { file ->
+                Log.i("SSTVpoemImport", "importAudio OK file=${file.length()} bytes external=$external")
                 // Keep a manually selected RX mode: weak-VIS audio must not fall
                 // back to Auto just because it is imported rather than live.
                 val mode = if (!state.auto && state.modeId in 1..20) state.modeId else 0
@@ -132,6 +135,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
                 )
                 hapticTap()
             }.onFailure { t ->
+                Log.w("SSTVpoemImport", "importAudio FAIL", t)
                 importError = t.message ?: "无法读取音频文件。"
             }
         }
@@ -148,6 +152,7 @@ fun ReceiveScreen(modifier: Modifier = Modifier) {
     val pendingAudioUri by PendingAudioOpen.uri.collectAsStateWithLifecycle()
     LaunchedEffect(pendingAudioUri) {
         val uri = pendingAudioUri ?: return@LaunchedEffect
+        Log.i("SSTVpoemImport", "pendingAudio effect uri=$uri")
         // Launch the import BEFORE clearing the pending URI: consume() makes the
         // StateFlow null, which recomposes and cancels this effect. The import
         // itself runs in rememberCoroutineScope, so it survives the cancellation.

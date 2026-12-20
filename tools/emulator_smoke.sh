@@ -765,6 +765,10 @@ fi
 sleep 25
 shot 22-mp3-decode.png
 capture_ui screens/ui-mp3-decode.xml
+adb shell input swipe 540 1800 540 900 300
+sleep 1
+shot 22b-mp3-decode-lower.png
+capture_ui screens/ui-mp3-decode-lower.xml
 adb shell input tap 675 2280
 sleep 4
 shot 23-mp3-archived.png

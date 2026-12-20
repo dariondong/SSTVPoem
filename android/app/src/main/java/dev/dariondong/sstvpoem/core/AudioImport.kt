@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -39,6 +40,7 @@ object AudioImport {
         val dir = File(app.cacheDir, DIR).apply { mkdirs() }
         val stamp = System.currentTimeMillis()
         val raw = File(dir, "import_$stamp.src")
+        val mp3 = File(dir, "import_$stamp.mp3")
         val target = File(dir, "import_$stamp.wav")
         try {
             copyUri(app, uri, raw)
@@ -52,8 +54,15 @@ object AudioImport {
                     raw.delete()
                 }
             } else {
-                decodeMp3(raw, target)
-                raw.delete()
+                // Give MediaExtractor a .mp3 name: some platform extractors rely on
+                // the extension even though they also sniff the container.
+                if (!raw.renameTo(mp3)) {
+                    raw.copyTo(mp3, overwrite = true)
+                    raw.delete()
+                }
+                Log.i("SSTVpoemImport", "AudioImport: not WAV, decoding MP3 ($mp3)")
+                decodeMp3(mp3, target)
+                mp3.delete()
             }
             // Only the newest imported file needs to stay in cache.
             dir.listFiles()?.forEach { file ->
@@ -62,7 +71,9 @@ object AudioImport {
             return target
         } catch (t: Throwable) {
             runCatching { raw.delete() }
+            runCatching { mp3.delete() }
             runCatching { target.delete() }
+            Log.w("SSTVpoemImport", "AudioImport failed", t)
             throw if (t is IOException) t else IOException("无法读取所选音频文件。", t)
         }
     }
@@ -117,6 +128,7 @@ object AudioImport {
                 throw IOException("音频文件中没有可解码的音轨。")
             }
             val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+            Log.i("SSTVpoemImport", "MediaExtractor track mime=$mime track=$trackIndex")
             if (!mime.startsWith("audio/mpeg") && !mime.startsWith("audio/mp3") &&
                 !mime.startsWith("audio/x-mpeg")
             ) {
@@ -141,6 +153,7 @@ object AudioImport {
             var dataBytes = 0L
             val info = MediaCodec.BufferInfo()
             val startedAt = System.nanoTime()
+            Log.i("SSTVpoemImport", "MediaCodec decode start mime=$mime rate=$sampleRate channels=$channels")
             RandomAccessFile(out, "rw").use { raf ->
                 // Reserve the header; it is rewritten once the duration is known.
                 WavIo.writeHeader(raf, 0, 48_000, 1, 16)
@@ -201,6 +214,7 @@ object AudioImport {
                     }
                     // INFO_TRY_AGAIN_LATER: keep pumping. Input EOS is already queued.
                 }
+                Log.i("SSTVpoemImport", "MediaCodec decode done rate=$sampleRate channels=$channels pcm=$dataBytes encoding=$pcmEncoding")
                 if (dataBytes <= 0L) throw IOException("MP3 解码后没有音频。")
                 if (sampleRate !in 8_000..192_000) {
                     throw IOException("MP3 采样率不受支持（$sampleRate）。")

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
             }
             else -> null
         } ?: return
+        Log.i("SSTVpoemImport", "handleAudioIntent action=${intent.action} uri=$uri type=${intent.type}")
         PendingAudioOpen.set(uri)
     }
 

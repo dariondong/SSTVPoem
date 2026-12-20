@@ -68,7 +68,7 @@ SSTVpoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Encoder presets](docs/screenshots/presets.png) | ![WAV saved](docs/screenshots/wav-saved.png) | ![Relaunch](docs/screenshots/relaunch-encode.png) |
 
-> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`系统分享面板`、`本次接收` 来自 v0.8.0；`选段解码 · 更换模式` 来自 v0.9.0；统一画布（文字旋转/裁剪/旋转/橡皮）、原地输入与 SSTVpoem / SLOW SCAN TELEVISION 品牌来自 v0.10.0。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
+> 截图由 CI 安装真实 APK 后通过 `adb` 截取，没有经过后期排版或 UI 美化；系统状态栏与分享面板属于模拟器。`关于 · 应用内更新` 来自 v0.2.0 → v0.2.1 的自更新验证；`档案 · 录音` 显示守听后新增的 `守听` WAV 与演示录音。`系统分享面板`、`本次接收` 来自 v0.8.0；`选段解码 · 更换模式` 来自 v0.9.0；统一画布（文字旋转/裁剪/旋转/橡皮）与原地输入来自 v0.10.0；v0.13.0 起品牌改回 SSTVpoem，并移除全部 SSDV/数字模式。更多流程截图（接收途中保存、2× 回放、麦克风守听、WAV 分享、设置下半部、模式选择等）在 [`docs/screenshots`](docs/screenshots)。
 
 <p align="center">
   <img src="assets/test_card@3x.png" alt="SSTVpoem 内置测试卡：白底像素海报 POEM. / CQ CQ DE SSTVPOEM" width="440">
