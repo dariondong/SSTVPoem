@@ -46,6 +46,10 @@ echo "Installing ${APK}"
 adb install -r "${APK}"
 adb shell pm grant dev.dariondong.sstvpoem android.permission.RECORD_AUDIO
 adb shell pm grant dev.dariondong.sstvpoem android.permission.POST_NOTIFICATIONS
+# QA for open-with: the target app has the optional audio media read grant so it
+# can read the MediaStore MP3 URI without a sender-side URI grant (adb shell has
+# no permission to issue the grant itself).
+adb shell pm grant dev.dariondong.sstvpoem android.permission.READ_MEDIA_AUDIO || true
 # Let the in-app updater hand the verified APK straight to the package installer.
 # (The app still checks canRequestPackageInstalls(); QA pre-grants it via appops.)
 adb shell appops set dev.dariondong.sstvpoem REQUEST_INSTALL_PACKAGES allow || true
@@ -753,7 +757,7 @@ adb shell am force-stop dev.dariondong.sstvpoem
 sleep 1
 if [ -n "${MEDIA_URI}" ]; then
   adb shell am start -W -a android.intent.action.VIEW -d "${MEDIA_URI}" -t audio/mpeg \
-    --grant-read-uri-permission dev.dariondong.sstvpoem/.MainActivity \
+    dev.dariondong.sstvpoem/.MainActivity \
     > screens/mp3-am-start.txt 2>&1 || true
 else
   echo "MP3 not indexed in MediaStore; see mp3-scan.txt" > screens/mp3-am-start.txt

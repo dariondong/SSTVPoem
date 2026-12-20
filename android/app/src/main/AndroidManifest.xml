@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Microphone capture for RX. No storage permissions: MediaStore + FileProvider only. -->
+    <!-- Microphone capture for RX. No broad storage permission: SAF, MediaStore and
+         FileProvider are used; READ_MEDIA_AUDIO is optional and never prompted. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Optional audio media read grant: lets an MP3 opened from another app's
+         content URI be read even when the sender does not attach a grant. The app
+         never prompts for this; file selection still uses SAF/MediaStore. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- In-app updates only: check GitHub releases and download the official APK. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
