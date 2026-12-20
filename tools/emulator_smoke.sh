@@ -746,16 +746,41 @@ for _ in $(seq 1 20); do
 done
 echo "${MEDIA_URI}" > screens/mp3-open-uri.txt
 if [ -n "${MEDIA_URI}" ]; then
-  adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
-    -c android.intent.category.DEFAULT -d "${MEDIA_URI}" -t audio/mpeg \
-    > screens/mp3-view-resolvers.txt 2>&1 || true
+  for typ in 'audio/mpeg' 'audio/*' 'application/octet-stream'; do
+    safe="$(echo "$typ" | tr '/*' '__')"
+    adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
+      -c android.intent.category.DEFAULT -d "${MEDIA_URI}" -t "$typ" \
+      > "screens/mp3-view-${safe}.txt" 2>&1 || true
+    adb shell cmd package query-activities --user 0 -a android.intent.action.SEND \
+      -t "$typ" > "screens/mp3-send-${safe}.txt" 2>&1 || true
+    adb shell cmd package query-activities --user 0 -a android.intent.action.SEND_MULTIPLE \
+      -t "$typ" > "screens/mp3-sendmulti-${safe}.txt" 2>&1 || true
+    if grep -q 'dev.dariondong.sstvpoem.MainActivity' "screens/mp3-send-${safe}.txt"; then
+      echo "SEND resolver includes SSTVpoem for $typ"
+    else
+      echo "SEND resolver MISSING SSTVpoem for $typ"
+    fi
+  done
 else
   adb shell cmd package query-activities --user 0 -a android.intent.action.VIEW \
     -c android.intent.category.DEFAULT -t audio/mpeg \
-    > screens/mp3-view-resolvers.txt 2>&1 || true
+    > screens/mp3-view-audio_mpeg.txt 2>&1 || true
 fi
 adb shell cmd package query-activities --user 0 -a android.intent.action.SEND \
   -t audio/mpeg > screens/mp3-send-resolvers.txt 2>&1 || true
+# Try the Android Sharesheet for the MP3 (no explicit component). This is what
+# "分享" from another app shows; SSTVpoem must be one of the targets for both
+# audio/mpeg and generic octet-stream shares.
+if [ -n "${MEDIA_URI}" ]; then
+  adb shell am start -a android.intent.action.SEND -t audio/mpeg \
+    --eu android.intent.extra.STREAM "${MEDIA_URI}" \
+    > screens/mp3-sharesheet-start.txt 2>&1 || true
+  sleep 4
+  shot 21d-mp3-sharesheet.png
+  capture_ui screens/ui-mp3-sharesheet.xml
+  adb shell input keyevent 4
+  sleep 1
+fi
 adb shell am force-stop dev.dariondong.sstvpoem
 sleep 1
 if [ -n "${MEDIA_URI}" ]; then
