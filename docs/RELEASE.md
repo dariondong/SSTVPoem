@@ -67,8 +67,9 @@ fork builds as updates to the official app.
    editable encode records (reopen the same document and a saved record, also
    after restarting), direct WAV save to `Download/SSTVpoem` plus share, and the
    About auto-update check, and the external MP3 open path (push a 44.1 kHz
-   stereo MP3, launch `ACTION_VIEW` for `audio/mpeg`, verify the decoded image is
-   auto-archived). The system DocumentsUI picker for importing a local WAV/MP3
+   stereo MP3, verify Sharesheet/`query-activities` for `audio/mpeg`, `audio/*`
+   and `application/octet-stream`, launch `ACTION_VIEW` for `audio/mpeg`, and
+   verify the decoded image is auto-archived). The system DocumentsUI picker for importing a local WAV/MP3
    is not auto-clicked (drive it once by hand when validating a release).
 4. Update `versionName` + `versionCode` in `android/app/build.gradle.kts`, the
    README if needed, and commit.

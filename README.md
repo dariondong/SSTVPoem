@@ -32,9 +32,9 @@ SSTVpoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 |---|---|---|
 | ![Receive idle](docs/screenshots/receive.png) | ![Receive decoding](docs/screenshots/receive-live.png) | ![Receive complete](docs/screenshots/receive-complete.png) |
 
-| 系统“打开方式” MP3 · 自动解码 | 解码后自动存入档案 |
-|---|---|
-| ![MP3 open decode](docs/screenshots/mp3-decode.png) | ![MP3 auto archived](docs/screenshots/mp3-archived.png) |
+| 系统“打开方式” MP3 · 自动解码 | 解码后自动存入档案 | 系统分享面板中的 SSTVpoem |
+|---|---|---|
+| ![MP3 open decode](docs/screenshots/mp3-decode.png) | ![MP3 auto archived](docs/screenshots/mp3-archived.png) | ![MP3 share sheet](docs/screenshots/mp3-share-sheet.png) |
 
 | 编码 | 编码 · 播放 | 档案（完整 + 途中保存） |
 |---|---|---|
@@ -92,7 +92,7 @@ SSTVpoem 是一台给业余无线电玩家的 Android 慢扫描电视（SSTV）�
 - **实时音频示波**：未收到图像时显示真实输入波形；20 Hz 更新，量化到像素点阵。
 - **纸上瀑布**：600–2800 Hz，128 个频点；墨色印刷式色阶；1.2 / 1.5 / 1.9 / 2.3 kHz 刻度，1.9 kHz 用红色标记。
 - **遥测**：输入电平（dBFS）、信噪比（dB）、解码进度、已用时间；全部来自 Rust 核心的实际音频分析，不是装饰读数。
-- **从其他 App 打开/分享 MP3**：Manifest 在系统 intent 表中注册 `ACTION_VIEW`、`ACTION_SEND`、`ACTION_SEND_MULTIPLE`，MIME 覆盖 `audio/mpeg`、`audio/mp3`、`audio/x-mpeg`、`audio/x-mp3`、`audio/mpeg3`、`audio/x-mpeg3`；另注册 `.mp3` 的 `application/octet-stream` VIEW。文件管理器/聊天 App 的“打开方式”或“分享”可以直接选择 SSTVpoem。收到 URI 后自动切到接收页，读取并复制到应用缓存，MediaCodec 解码为 PCM16（44.1 kHz 保持原生采样率；立体声平均为单声道），按当前手动 RX 模式或自动 VIS 全速解码；解码完成的图像自动存入档案（不依赖“自动存档”设置），接收页显示“已自动保存”。分享多个文件时处理第一个。
+- **从其他 App 打开/分享 MP3**：Manifest 在系统 intent 表中注册 `ACTION_VIEW`、`ACTION_SEND`、`ACTION_SEND_MULTIPLE`，MIME 覆盖 `audio/mpeg`、`audio/mp3`、`audio/x-mpeg`、`audio/x-mp3`、`audio/mpeg3`、`audio/x-mpeg3`，并扩展到 `audio/*`；分享还接受 `application/octet-stream`（聊天/文件 App 常把 MP3 标成这个 MIME），另注册 `.mp3` 的 `application/octet-stream` VIEW。文件管理器/聊天 App 的“打开方式”或“分享”可以直接选择 SSTVpoem。收到 URI 后自动切到接收页，读取并复制到应用缓存，MediaCodec 解码为 PCM16（44.1 kHz 保持原生采样率；立体声平均为单声道），按当前手动 RX 模式或自动 VIS 全速解码；解码完成的图像自动存入档案（不依赖“自动存档”设置），接收页显示“已自动保存”。分享多个文件时处理第一个。
 - **演示信号**：内置 Robot 36 测试卡 WAV，以 2× 速度走同一条解码链路；没有电台、没有麦克风权限也能看到完整接收流程。
 - **后台守听**：麦克风采集运行在前台服务里；息屏/切到后台继续接收，通知栏可停止。可设置保持屏幕常亮。
 - **输入选择**：系统默认，或 Android 枚举到的内置麦克风、耳机麦克风、USB 声卡等；可优先使用未处理音频源，避免系统降噪/AGC 破坏 SSTV 信号。
